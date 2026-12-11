@@ -9,6 +9,16 @@
 ![gameplay](docs/shot_game.png)
 ![boss](docs/shot_boss.png)
 
+## 🔗 روابط جاهزة
+
+| ماذا | الرابط |
+|---|---|
+| المستودع | https://github.com/lya171280-cmd/void-runner |
+| تحميل APK (أحدث إصدار) | https://github.com/lya171280-cmd/void-runner/releases/latest/download/VoidRunner-release.apk |
+| صفحة الإصدارات | https://github.com/lya171280-cmd/void-runner/releases |
+| اللعب في المتصفح (GitHub Pages) | https://lya171280-cmd.github.io/void-runner/VoidRunner.html |
+| الـ CI (بناء APK + ويب) | https://github.com/lya171280-cmd/void-runner/actions |
+
 ## 📱 نسخة الأندرويد (APK) — جاهزة
 
 الملف الموقَّع: **`builds/android/VoidRunner-release.apk`** (~60MB)
@@ -108,7 +118,10 @@ git log --oneline          # تاريخ التطوير
 git remote -v              # لا يوجد remote بعد
 ```
 
-### النشر على GitHub (خطوة واحدة)
+> ✅ المستودع منشور فعلًا على **https://github.com/lya171280-cmd/void-runner** مع إصدار `v1.0.1`
+> يحمل APK موقَّعًا مبنياً بواسطة GitHub Actions، ونسخة الويب منشورة على Pages.
+
+### النشر/التحديث على GitHub
 ```bash
 ./tools/publish_github.sh <اسم-حسابك>/void-runner <TOKEN> [--private]
 ```
