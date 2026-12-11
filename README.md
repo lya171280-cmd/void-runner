@@ -99,6 +99,41 @@ audio/sfx/     مؤثرات وموسيقى (ogg/wav)
 fonts/         Kenney Future Narrow · Cairo · NotoKufiArabic · Tajawal
 ```
 
+## 🐙 التطوير عبر GitHub
+
+المشروع صار **مستودع Git جاهز للنشر** (آخر commit على فرع `main`):
+
+```bash
+git log --oneline          # تاريخ التطوير
+git remote -v              # لا يوجد remote بعد
+```
+
+### النشر على GitHub (خطوة واحدة)
+```bash
+./tools/publish_github.sh <اسم-حسابك>/void-runner <TOKEN> [--private]
+```
+ينشئ المستودع، يدفع الكود، ويُنشئ إصدارًا `v1.0.0` مرفقًا به ملف APK الموقَّع.
+(التوكن يحتاج صلاحية `repo` — يُمرَّر كوسيط ولا يُحفظ على القرص.)
+
+### ما يعمل تلقائيًا بعد النشر
+| Workflow | الملف | الوظيفة |
+|---|---|---|
+| Build APK + Web | `.github/workflows/build.yml` | يستورد المشروع، يصدّر APK (release إن وُجدت الأسرار، وإلا debug)، يرفعه كـ artifact وعند الوسم `v*` يربطه بالإصدار |
+| GitHub Pages | `.github/workflows/pages.yml` | ينشر نسخة الويب على `https://<user>.github.io/<repo>/VoidRunner.html` |
+
+أسرار المستودع المطلوبة للتوقيع (اختياري):
+`ANDROID_KEYSTORE_BASE64` · `ANDROID_KEYSTORE_USER` · `ANDROID_KEYSTORE_PASSWORD`
+
+### أدوات المستودع
+```bash
+python3 tools/fetch_assets.py --curate   # تحميل مكتبة Kenney الكاملة + إعادة بناء المجموعة المنتقاة
+python3 PLAY_GAME.py                     # تشغيل نسخة الويب محليًا
+```
+> المكتبة الخام (`art/kenney/`, 3020 ملف) **غير مرفوعة** للمستودع — تُجلب بالأمر أعلاه عند الحاجة.
+> مزوَّد GitHub المتصل بهذه المحادثة غير مدعوم، لذلك الدفع يحتاج التوكن منك.
+
+انظر [CONTRIBUTING.md](CONTRIBUTING.md) لخطوات المساهمة.
+
 ## الترخيص
 
 - الكود: MIT — افعل ما تشاء.
