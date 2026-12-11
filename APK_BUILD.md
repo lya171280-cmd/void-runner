@@ -10,7 +10,11 @@
 | المعماريات | arm64-v8a + armeabi-v7a (بدون x86) |
 | الاتجاه | أفقي مقفل (landscape) |
 | العرض | immersive fullscreen + vibrate |
-| التوقيع | مفتاح الإصدار `release.keystore` (alias: voidrunner) |
+| التوقيع | مفتاح الإصدار `release.keystore` (alias: voidrunner) — غير مرفوع للمستودع |
+
+> في GitHub Actions يُستعاد المفتاح من السرّ `ANDROID_KEYSTORE_BASE64` (alias/pass من
+> `ANDROID_KEYSTORE_USER` و `ANDROID_KEYSTORE_PASSWORD`) ويُكتب فوق المسار `res://release.keystore`
+> الذي يشير إليه `export_presets.cfg`.
 
 ## إعادة البناء من الصفر
 

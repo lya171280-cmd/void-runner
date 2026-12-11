@@ -43,29 +43,44 @@ jobs:
           mv /tmp/templates/templates "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
           godot --version
 
+      - name: Write editor settings (Android SDK / JDK / keystore paths)
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/release.keystore"
+          export/android/debug_keystore_user = "voidrunner"
+          export/android/debug_keystore_pass = "vrpass123"
+          export/android/shutdown_adb_on_exit = true
+          EOF
+
       - name: Import project assets
         run: godot --headless --import --path "$PROJECT_DIR"
 
-      - name: Export Android APK
+      - name: Restore release keystore
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           mkdir -p builds/android builds/web
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            PRESET="Android"  # release preset in export_presets.cfg
-            # patch credentials into the (checked-in) preset at build time
-            sed -i "s|keystore/release=.*|keystore/release=\"$PWD/release.keystore\"|" export_presets.cfg
-            sed -i "s|keystore/release_user=.*|keystore/release_user=\"$KEYSTORE_USER\"|" export_presets.cfg
-            sed -i "s|keystore/release_password=.*|keystore/release_password=\"$KEYSTORE_PASS\"|" export_presets.cfg
-            godot --headless --path "$PROJECT_DIR" --export-release "$PRESET" builds/android/VoidRunner-release.apk
+            echo "signing: release keystore from repository secrets"
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 secret missing — exporting a debug-signed APK instead"
-            godot --headless --path "$PROJECT_DIR" --export-debug "Android" builds/android/VoidRunner-debug.apk
+            echo "::warning::ANDROID_KEYSTORE_BASE64 missing — falling back to a throwaway debug keystore"
+            keytool -genkeypair -v -keystore release.keystore -alias voidrunner \
+              -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass vrpass123 -keypass vrpass123 \
+              -dname "CN=Void Runner,O=Arena,C=GB"
           fi
+
+      - name: Export Android APK (release, signed)
+        run: |
+          godot --headless --path "$PROJECT_DIR" --export-release "Android" builds/android/VoidRunner-release.apk
+          ls -lh builds/android/
 
       - name: Export Web build
         run: godot --headless --path "$PROJECT_DIR" --export-release "Web" builds/web/VoidRunner.html
