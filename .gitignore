@@ -1,0 +1,24 @@
+# Godot --------------------------------------------------------------
+.godot/
+*.translation
+export.cfg
+export_credentials.cfg
+*.tmp
+
+# Build artefacts are published via GitHub Releases, not committed -----
+builds/
+
+# The full 3000-file Kenney library is a reference only -> tools/fetch_assets.py
+art/kenney/
+tools/.kenney_tree.json
+
+# Secrets ------------------------------------------------------------
+*.keystore
+*.jks
+release.keystore
+**/debug.keystore
+
+# OS / editor noise -------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp

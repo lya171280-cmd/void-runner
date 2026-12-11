@@ -1,0 +1,85 @@
+name: Build Godot exports (Web + Android APK)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.8
+  GODOT_CHANNEL: stable
+  PROJECT_DIR: .
+
+jobs:
+  export:
+    name: Export Web + Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Java 17 (required by the Android SDK tools)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+
+      - name: Download Godot Engine + export templates
+        run: |
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          wget -q "${BASE}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot && chmod +x /usr/local/bin/godot
+          wget -q "${BASE}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz" -O templates.tpz
+          unzip -q templates.tpz -d /tmp/templates
+          mkdir -p ~/.local/share/godot/export_templates
+          mv /tmp/templates/templates "${HOME}/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          godot --version
+
+      - name: Import project assets
+        run: godot --headless --import --path "$PROJECT_DIR"
+
+      - name: Export Android APK
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p builds/android builds/web
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            PRESET="Android"  # release preset in export_presets.cfg
+            # patch credentials into the (checked-in) preset at build time
+            sed -i "s|keystore/release=.*|keystore/release=\"$PWD/release.keystore\"|" export_presets.cfg
+            sed -i "s|keystore/release_user=.*|keystore/release_user=\"$KEYSTORE_USER\"|" export_presets.cfg
+            sed -i "s|keystore/release_password=.*|keystore/release_password=\"$KEYSTORE_PASS\"|" export_presets.cfg
+            godot --headless --path "$PROJECT_DIR" --export-release "$PRESET" builds/android/VoidRunner-release.apk
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret missing — exporting a debug-signed APK instead"
+            godot --headless --path "$PROJECT_DIR" --export-debug "Android" builds/android/VoidRunner-debug.apk
+          fi
+
+      - name: Export Web build
+        run: godot --headless --path "$PROJECT_DIR" --export-release "Web" builds/web/VoidRunner.html
+
+      - name: Upload artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: void-runner
+          path: builds/
+          retention-days: 30
+
+      - name: Attach binaries to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: builds/android/*.apk
+          generate_release_notes: true
