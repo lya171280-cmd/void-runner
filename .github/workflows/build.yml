@@ -6,6 +6,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write   # needed to attach the APK to a GitHub Release on tags
+
 env:
   GODOT_VERSION: 4.8
   GODOT_CHANNEL: stable
