@@ -4,9 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "3d/**"
-      - "3d-kart/**"
       - "3d-tanks/**"
+      - "3d-drift/**"
       - ".github/workflows/build-3d.yml"
     tags: ["v3d-*"]
   workflow_dispatch:
@@ -26,12 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - dir: 3d
-            title: Rover Salvage 3D
-            apk: RoverSalvage3D.apk
-          - dir: 3d-kart
-            title: Kart City 3D
-            apk: KartCity3D.apk
+          - dir: 3d-drift
+            title: Drift Valley 3D
+            apk: DriftValley3D.apk
           - dir: 3d-tanks
             title: Steel Arena 3D
             apk: SteelArena3D.apk
