@@ -3,7 +3,9 @@ name: Build 3D game (APK)
 on:
   push:
     branches: [main]
-    paths: ["3d/**"]
+    paths:
+      - "3d/**"
+      - ".github/workflows/build-3d.yml"
     tags: ["v3d-*"]
   workflow_dispatch:
 
