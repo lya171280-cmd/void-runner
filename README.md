@@ -19,6 +19,11 @@
 | اللعب في المتصفح (GitHub Pages) | https://lya171280-cmd.github.io/void-runner/VoidRunner.html |
 | الـ CI (بناء APK + ويب) | https://github.com/lya171280-cmd/void-runner/actions |
 
+## 🏎️ لعبة سباق 3D — Kart City 3D
+
+لعبة **سباق كارتنغ** ثلاثية الأبعاد (٣ لفات ضد ٣ منافسين، نيترو، منصة بداية، شاشة نتيجة).
+الكود في [`3d-kart/`](3d-kart/README.md) — تحميل APK: `builds/android/KartCity3D.apk` أو من Releases (وسم `v3d-kart-1.0.0`).
+
 ## 🆕 لعبة 3D — Rover Salvage 3D
 
 نسخة **ثلاثية الأبعاد** كاملة من نفس الفكرة (مركبة، موجات، أسلحة) موجودة في مجلد [`3d/`](3d/README.md)
