@@ -19,6 +19,12 @@
 | اللعب في المتصفح (GitHub Pages) | https://lya171280-cmd.github.io/void-runner/VoidRunner.html |
 | الـ CI (بناء APK + ويب) | https://github.com/lya171280-cmd/void-runner/actions |
 
+## 🆕 لعبة 3D — Rover Salvage 3D
+
+نسخة **ثلاثية الأبعاد** كاملة من نفس الفكرة (مركبة، موجات، أسلحة) موجودة في مجلد [`3d/`](3d/README.md)
+مع بناء APK تلقائي خاص بها (`.github/workflows/build-3d.yml`).
+تحميل: `builds/android/RoverSalvage3D.apk` أو من صفحة Releases (وسم `v3d-1.0.0`).
+
 ## 📱 نسخة الأندرويد (APK) — جاهزة
 
 الملف الموقَّع: **`builds/android/VoidRunner-release.apk`** (~60MB)
