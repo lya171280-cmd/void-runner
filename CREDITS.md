@@ -1,3 +1,9 @@
+# Addons (3d-city/addons)
+- **Phantom Camera 0.12.1.1** — Marcus Skov (ramokz), MIT. Camera presets, damping,
+  lookahead and tweening between the menu / chase / drift / boost cameras.
+- **Virtual Joystick** — Marco Fazio (MarcoFazioRandom), MIT. Analog touch steering
+  and throttle (`class_name` renamed to `CityVirtualJoystick` to avoid a Godot 4.8 clash).
+
 # City Rush 3D (3d-city)
 - **Cartoon City Free Low Poly 3D Models Pack** — Fab (fab.com), free licence, personal use.
   Road tiles (`road_001/003/009`), `Eco_Building_*`, `Regular_Building_TwistedTower_Large`,

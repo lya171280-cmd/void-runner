@@ -150,7 +150,7 @@ func _physics_process(delta: float) -> void:
 	brake = 0.0
 	if running:
 		gas = maxf(Input.get_action_strength("accelerate"), float(main.get("touch_gas")))
-		brake = Input.get_action_strength("brake")
+		brake = maxf(Input.get_action_strength("brake"), float(main.get("touch_brake")))
 		steer = clampf(Input.get_axis("steer_left", "steer_right") + float(main.get("touch_steer")), -1.0, 1.0)
 		boosting = (Input.is_action_pressed("boost") or bool(main.get("touch_boost"))) and boost > 0.02
 		var hand := Input.is_action_pressed("handbrake") or bool(main.get("touch_drift"))

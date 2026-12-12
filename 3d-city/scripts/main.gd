@@ -1,7 +1,10 @@
 extends Node3D
-## CITY RUSH 3D — free-roam delivery in a cartoon city built entirely from the
-## Cartoon City pack inside FAB_ASSETS_VAULT. Drive through the glowing rings
-## before the clock runs out; each ring adds time and score.
+## CITY RUSH 3D — free-roam ring hunt in a cartoon city built entirely from the
+## Cartoon City pack inside FAB_ASSETS_VAULT.
+##
+## Addons used (addons/):
+##   Phantom Camera  — camera presets + damping + tweening (scripts/camera_rig.gd)
+##   Virtual Joystick — analog touch steering / throttle
 
 const RUN_TIME := 75.0
 const RING_TIME_BONUS := 9.0
@@ -9,19 +12,19 @@ const RING_TIME_BONUS := 9.0
 var city: Node3D
 var player: Node3D
 var traffic: Array[Node3D] = []
-var camera: Camera3D
-var cam_pos := Vector3.ZERO
-var cam_look := Vector3.ZERO
+var rig: Node
 
 var running := false
 var time_left := RUN_TIME
 var score := 0
 var rings_hit := 0
-var drift_pts := 0.0
 var best := 0
+var drift_pts := 0.0
 var ring: Node3D
 var ring_light: OmniLight3D
 var ring_t := 0.0
+var last_bump := 0.0
+var last_wall := 0.0
 
 var hud: CanvasLayer
 var ui_base: Control
@@ -35,13 +38,14 @@ var bar: ProgressBar
 var big: Label
 var arrow: Label
 var dist_label: Label
-var hint: Label
+var nitro_bar: ProgressBar
 
+var stick: Control
 var touch_gas := 0.0
+var touch_brake := 0.0
 var touch_steer := 0.0
 var touch_drift := false
 var touch_boost := false
-var knob: Panel
 
 var sfx_cache := {}
 var sfx_players: Array[AudioStreamPlayer] = []
@@ -60,6 +64,9 @@ func _ready() -> void:
 	_build_hud()
 	show_menu()
 	if OS.get_cmdline_user_args().has("--shot"):
+		# keep the software-rendered probe quick: step the clock instead of
+		# waiting real seconds for every frame
+		Engine.max_fps = 30
 		call_deferred("_shot")
 
 
@@ -170,12 +177,10 @@ func _build_traffic() -> void:
 
 
 func _build_camera() -> void:
-	camera = Camera3D.new()
-	camera.fov = 64.0
-	camera.near = 0.4
-	camera.far = 900.0
-	add_child(camera)
-	cam_pos = Vector3(0, 8, 44)
+	rig = Node.new()
+	rig.set_script(load("res://scripts/camera_rig.gd"))
+	add_child(rig)
+	rig.call("setup", self, player)
 
 
 # ------------------------------------------------------------------ helpers
@@ -199,10 +204,6 @@ func on_traffic_hit(pos: Vector3, dir := Vector2.ZERO) -> void:
 	_spark(pos)
 
 
-var last_bump := 0.0
-var last_wall := 0.0
-
-
 func on_wall_hit(pos: Vector3, impact: float) -> void:
 	if not running:
 		return
@@ -213,13 +214,7 @@ func on_wall_hit(pos: Vector3, impact: float) -> void:
 	_spark(pos)
 
 
-var last_hit := 0.0
-
-
 func speed_penalty() -> void:
-	if Time.get_ticks_msec() / 1000.0 - last_hit < 0.7:
-		return
-	last_hit = Time.get_ticks_msec() / 1000.0
 	time_left = maxf(0.0, time_left - 2.0)
 	big_text("اصطدام!")
 
@@ -260,13 +255,13 @@ func _spark(pos: Vector3) -> void:
 func start_run() -> void:
 	score = 0
 	rings_hit = 0
+	drift_pts = 0.0
 	time_left = RUN_TIME
 	player.call("reset", Vector2(0, 60.0), PI)
-	cam_pos = Vector3(0, 9, 74)
-	cam_look = Vector3(0, 2, 48)
 	overlay.visible = false
 	hud_root.visible = true
 	running = true
+	rig.call("to_play")
 	play_music("music_game.ogg")
 	_place_ring()
 	big_text("انطلق!")
@@ -276,8 +271,8 @@ func _place_ring() -> void:
 	if ring and is_instance_valid(ring):
 		ring.queue_free()
 	var cells: Array = []
-	for r in range(-4, 5):
-		for c in range(-4, 5):
+	for r in range(-8, 9):
+		for c in range(-8, 9):
 			if city.call("is_road_cell", c, r):
 				cells.append(Vector2i(c, r))
 	var pick: Vector2i = cells[randi() % cells.size()]
@@ -332,7 +327,6 @@ func _physics_process(delta: float) -> void:
 		if time_left <= 0.0:
 			time_left = 0.0
 			_finish()
-	_update_camera(delta)
 	_update_hud()
 
 
@@ -354,20 +348,6 @@ func _finish() -> void:
 	show_results()
 
 
-func _update_camera(delta: float) -> void:
-	var yaw: float = player.get("yaw")
-	var spd: float = float(player.get("speed_kmh"))
-	var t := clampf(spd / 140.0, 0.0, 1.0)
-	var back := Vector3(sin(yaw), 0, cos(yaw))
-	var want: Vector3 = player.global_position + back * (8.2 + t * 3.2) + Vector3(0, 4.4 + t * 1.1, 0)
-	cam_pos = cam_pos.lerp(want, clampf(delta * 5.0, 0.0, 1.0))
-	camera.global_position = cam_pos
-	var look: Vector3 = player.global_position - back * 12.0 + Vector3(0, 2.4, 0)
-	cam_look = cam_look.lerp(look, clampf(delta * 6.0, 0.0, 1.0))
-	camera.look_at(cam_look, Vector3.UP)
-	camera.fov = lerpf(camera.fov, 66.0 + t * 12.0, delta * 2.5)
-
-
 # ------------------------------------------------------------------ HUD
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -381,69 +361,71 @@ func _label(text: String, size: int, color: Color) -> Label:
 	return l
 
 
-func _btn(text: String, color: Color) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(290, 74)
-	b.add_theme_font_size_override("font_size", 30)
+func _card(color: Color, radius := 18, border := 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
-	sb.corner_radius_top_left = 18
-	sb.corner_radius_top_right = 18
-	sb.corner_radius_bottom_left = 18
-	sb.corner_radius_bottom_right = 18
-	sb.content_margin_left = 30
-	sb.content_margin_right = 30
-	b.add_theme_stylebox_override("normal", sb)
-	var hv := sb.duplicate() as StyleBoxFlat
-	hv.bg_color = color.lightened(0.2)
-	b.add_theme_stylebox_override("hover", hv)
-	b.add_theme_stylebox_override("pressed", hv)
-	return b
+	sb.corner_radius_top_left = radius
+	sb.corner_radius_top_right = radius
+	sb.corner_radius_bottom_left = radius
+	sb.corner_radius_bottom_right = radius
+	if border > 0:
+		sb.border_width_left = border
+		sb.border_width_top = border
+		sb.border_width_right = border
+		sb.border_width_bottom = border
+		sb.border_color = Color(1, 1, 1, 0.35)
+	return sb
 
 
-func _hold(text: String, color: Color) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 26)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(color.r, color.g, color.b, 0.55)
-	sb.corner_radius_top_left = 22
-	sb.corner_radius_top_right = 22
-	sb.corner_radius_bottom_left = 22
-	sb.corner_radius_bottom_right = 22
-	sb.border_width_left = 3
-	sb.border_width_top = 3
-	sb.border_width_right = 3
-	sb.border_width_bottom = 3
-	sb.border_color = Color(1, 1, 1, 0.5)
-	b.add_theme_stylebox_override("normal", sb)
-	var pr := sb.duplicate() as StyleBoxFlat
-	pr.bg_color = Color(color.r, color.g, color.b, 0.95)
-	b.add_theme_stylebox_override("pressed", pr)
-	b.add_theme_stylebox_override("hover", pr)
-	return b
-
-
-func _round(color: Color, size: Vector2) -> Panel:
-	var p := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.corner_radius_top_left = int(size.y / 2)
-	sb.corner_radius_top_right = int(size.y / 2)
-	sb.corner_radius_bottom_left = int(size.y / 2)
-	sb.corner_radius_bottom_right = int(size.y / 2)
-	sb.border_width_left = 3
-	sb.border_width_top = 3
-	sb.border_width_right = 3
-	sb.border_width_bottom = 3
-	sb.border_color = Color(1, 1, 1, 0.45)
-	p.add_theme_stylebox_override("panel", sb)
-	p.size = size
-	p.custom_minimum_size = size
+func _panel(color: Color, radius := 18) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _card(color, radius))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
+
+
+func _btn(text: String, color: Color, size := Vector2(300, 76), font := 30) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", font)
+	b.add_theme_color_override("font_color", Color(1, 1, 1))
+	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0.85))
+	var sb := _card(color, 20)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
+	b.add_theme_stylebox_override("normal", sb)
+	var hv := _card(color.lightened(0.16), 20)
+	hv.content_margin_left = 24
+	hv.content_margin_right = 24
+	hv.shadow_color = Color(0, 0, 0, 0.35)
+	hv.shadow_size = 8
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_stylebox_override("pressed", _card(color.darkened(0.12), 20))
+	return b
+
+
+## Hold-to-press pedal with a glyph above the Arabic label.
+func _pedal(glyph: String, text: String, color: Color) -> Button:
+	var b := Button.new()
+	b.text = "%s\n%s" % [glyph, text]
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_color_override("font_color", Color(1, 1, 1))
+	var sb := _card(Color(color.r, color.g, color.b, 0.5), 26, 3)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", _card(Color(color.r, color.g, color.b, 0.62), 26, 3))
+	var pr := _card(Color(color.r, color.g, color.b, 0.98), 26, 3)
+	pr.shadow_color = Color(color.r, color.g, color.b, 0.5)
+	pr.shadow_size = 14
+	b.add_theme_stylebox_override("pressed", pr)
+	return b
 
 
 func _build_hud() -> void:
@@ -457,114 +439,117 @@ func _build_hud() -> void:
 	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_base.add_child(hud_root)
+	# phones get a larger UI: the design canvas is 960x540, so anything wider than
+	# ~1.5x that is a phone in landscape and the controls are scaled up
+	var vp := get_viewport().get_visible_rect().size
+	var ui_scale := clampf(vp.x / 960.0 * 1.15, 1.0, 1.9)
+	hud_root.scale = Vector2(ui_scale, ui_scale)
+	hud_root.size = vp / ui_scale
 	var root := hud_root
 
-	var top := HBoxContainer.new()
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 24
-	top.offset_top = 14
-	top.offset_right = -24
-	root.add_child(top)
-	var left := VBoxContainer.new()
-	top.add_child(left)
-	left.add_child(_label("النقاط", 16, Color(1.0, 0.85, 0.45)))
-	score_label = _label("0", 40, Color.WHITE)
-	left.add_child(score_label)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	left.add_child(row)
-	speed_label = _label("0", 28, Color(0.75, 0.95, 1.0))
-	row.add_child(speed_label)
-	row.add_child(_label("كم/سا", 14, Color(0.6, 0.8, 0.95)))
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(sp)
-	var right := VBoxContainer.new()
-	top.add_child(right)
-	var tl := _label("الوقت", 16, Color(0.75, 0.95, 1.0))
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(tl)
-	time_label = _label("75", 40, Color.WHITE)
-	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(time_label)
-	rings_label = _label("حلقات: 0", 16, Color(1.0, 0.85, 0.45))
-	rings_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(rings_label)
+	# ---------------- top-left: score + speed
+	var left_card := _panel(Color(0.05, 0.08, 0.13, 0.42))
+	left_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	left_card.position = Vector2(14, 12)
+	root.add_child(left_card)
+	var lpad := MarginContainer.new()
+	lpad.add_theme_constant_override("margin_left", 14)
+	lpad.add_theme_constant_override("margin_right", 18)
+	lpad.add_theme_constant_override("margin_top", 2)
+	lpad.add_theme_constant_override("margin_bottom", 4)
+	left_card.add_child(lpad)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 0)
+	lpad.add_child(lv)
+	lv.add_child(_label("النقاط", 15, Color(1.0, 0.85, 0.45)))
+	score_label = _label("0", 34, Color.WHITE)
+	lv.add_child(score_label)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 4)
+	lv.add_child(srow)
+	speed_label = _label("0", 24, Color(0.75, 0.95, 1.0))
+	srow.add_child(speed_label)
+	srow.add_child(_label("كم/سا", 13, Color(0.6, 0.8, 0.95)))
 
+	# ---------------- top-right: time + rings
+	var right_card := _panel(Color(0.05, 0.08, 0.13, 0.42))
+	right_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right_card.position = Vector2(-182, 12)
+	root.add_child(right_card)
+	var rpad := MarginContainer.new()
+	rpad.add_theme_constant_override("margin_left", 18)
+	rpad.add_theme_constant_override("margin_right", 14)
+	rpad.add_theme_constant_override("margin_top", 2)
+	rpad.add_theme_constant_override("margin_bottom", 4)
+	right_card.add_child(rpad)
+	var rv := VBoxContainer.new()
+	rv.alignment = BoxContainer.ALIGNMENT_END
+	rpad.add_child(rv)
+	var tl := _label("الوقت", 15, Color(0.75, 0.95, 1.0))
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rv.add_child(tl)
+	time_label = _label("75", 34, Color.WHITE)
+	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rv.add_child(time_label)
+	rings_label = _label("حلقات 0", 15, Color(1.0, 0.85, 0.45))
+	rings_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rv.add_child(rings_label)
+
+	# ---------------- top centre: thin time bar
 	bar = ProgressBar.new()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_left = 24
-	bar.offset_top = 158
-	bar.offset_right = -24
-	bar.offset_bottom = 170
+	bar.offset_left = 200
+	bar.offset_right = -200
+	bar.offset_top = 18
+	bar.offset_bottom = 30
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ф := StyleBoxFlat.new()
-	ф.bg_color = Color(1.0, 0.6, 0.2)
-	bar.add_theme_stylebox_override("fill", ф)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.1, 0.12, 0.16, 0.6)
-	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", _card(Color(1.0, 0.62, 0.2), 6))
+	bar.add_theme_stylebox_override("background", _card(Color(0.05, 0.08, 0.12, 0.55), 6))
 	root.add_child(bar)
 
-	big = _label("", 66, Color(1, 0.9, 0.5))
-	big.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	big.position = Vector2(0, 150)
-	big.size = Vector2(960, 90)
-	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.modulate.a = 0.0
-	root.add_child(big)
-	hint = _label("اتجه للحلقة الصفراء", 22, Color(0.95, 0.97, 1.0))
-	hint.position = Vector2(0, 250)
-	hint.size = Vector2(960, 40)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.modulate.a = 0.0
-	root.add_child(hint)
-
-	arrow = _label("▲", 44, Color(1.0, 0.85, 0.3))
+	# ---------------- ring compass
+	arrow = _label("▲", 42, Color(1.0, 0.85, 0.3))
 	arrow.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	arrow.position = Vector2(-24, 185)
-	arrow.size = Vector2(48, 48)
-	arrow.pivot_offset = Vector2(24, 24)
+	arrow.position = Vector2(-22, 168)
+	arrow.size = Vector2(44, 44)
+	arrow.pivot_offset = Vector2(22, 22)
 	arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	root.add_child(arrow)
-	dist_label = _label("", 18, Color(1.0, 0.92, 0.6))
+	dist_label = _label("", 17, Color(1.0, 0.92, 0.6))
 	dist_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	dist_label.position = Vector2(-80, 238)
-	dist_label.size = Vector2(160, 26)
+	dist_label.position = Vector2(-70, 214)
+	dist_label.size = Vector2(140, 24)
 	dist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(dist_label)
 
-	var pad := _round(Color(0.2, 0.5, 0.85, 0.22), Vector2(300, 150))
-	pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	pad.offset_left = 24
-	pad.offset_top = -190
-	pad.offset_right = 324
-	pad.offset_bottom = -40
-	root.add_child(pad)
-	knob = _round(Color(0.9, 1, 1, 0.8), Vector2(96, 96))
-	knob.position = Vector2(126, 27)
-	pad.add_child(knob)
+	big = _label("", 62, Color(1, 0.9, 0.5))
+	big.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	big.position = Vector2(0, 250)
+	big.size = Vector2(960, 84)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.modulate.a = 0.0
+	root.add_child(big)
 
-	var gas := _hold("بنزين", Color(0.2, 0.8, 0.35))
-	gas.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	gas.offset_left = -196
-	gas.offset_top = -250
-	gas.offset_right = -28
-	gas.offset_bottom = -160
-	root.add_child(gas)
-	gas.button_down.connect(func(): touch_gas = 1.0)
-	gas.button_up.connect(func(): touch_gas = 0.0)
-	var drift := _hold("دريفت", Color(0.9, 0.55, 0.15))
-	drift.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	drift.offset_left = -196
-	drift.offset_top = -150
-	drift.offset_right = -28
-	drift.offset_bottom = -70
-	root.add_child(drift)
-	drift.button_down.connect(func(): touch_drift = true)
-	drift.button_up.connect(func(): touch_drift = false)
+	# ---------------- touch controls
+	_build_controls(root)
+
+	var pause_btn := _pedal("‖", "إيقاف", Color(0.25, 0.3, 0.45))
+	pause_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	pause_btn.position = Vector2(14, 108)
+	pause_btn.size = Vector2(104, 56)
+	pause_btn.add_theme_font_size_override("font_size", 15)
+	root.add_child(pause_btn)
+	pause_btn.pressed.connect(show_pause)
+
+	var cam_btn := _pedal("◉", "كاميرا", Color(0.22, 0.36, 0.5))
+	cam_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	cam_btn.position = Vector2(-118, 108)
+	cam_btn.size = Vector2(104, 56)
+	cam_btn.add_theme_font_size_override("font_size", 15)
+	root.add_child(cam_btn)
+	cam_btn.pressed.connect(func(): rig.call("cycle_preset"))
 
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -573,29 +558,105 @@ func _build_hud() -> void:
 	ui_base.add_child(overlay)
 
 
+func _build_controls(root: Control) -> void:
+	# Virtual Joystick addon — analog steering + throttle. Its scene is authored
+	# for a portrait layout, so it gets explicit anchors/size here.
+	stick = (load("res://addons/virtual_joystick/virtual_joystick_scene.tscn") as PackedScene).instantiate() as Control
+	stick.set("use_input_actions", false)
+	stick.set("joystick_mode", 0)          # FIXED
+	stick.set("visibility_mode", 0)        # ALWAYS
+	stick.set("clampzone_size", 78.0)
+	stick.set("deadzone_size", 6.0)
+	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	stick.position = Vector2(10, -272)
+	stick.size = Vector2(262, 262)
+	root.add_child(stick)
+	var tip := stick.get_node_or_null("Base/Tip")
+	if tip is TextureRect:
+		(tip as TextureRect).modulate = Color(1.0, 0.85, 0.5, 0.95)
+	var base := stick.get_node_or_null("Base")
+	if base is TextureRect:
+		(base as TextureRect).modulate = Color(1, 1, 1, 0.55)
+
+	# pedals on the right thumb
+	var gas := _pedal("▲", "بنزين", Color(0.2, 0.78, 0.35))
+	gas.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	gas.position = Vector2(-150, -186)
+	gas.size = Vector2(140, 176)
+	root.add_child(gas)
+	gas.button_down.connect(func(): touch_gas = 1.0)
+	gas.button_up.connect(func(): touch_gas = 0.0)
+
+	var drift := _pedal("⟲", "دريفت", Color(0.95, 0.6, 0.15))
+	drift.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	drift.position = Vector2(-314, -186)
+	drift.size = Vector2(154, 106)
+	root.add_child(drift)
+	drift.button_down.connect(func(): touch_drift = true)
+	drift.button_up.connect(func(): touch_drift = false)
+
+	var brake := _pedal("■", "فرامل", Color(0.85, 0.3, 0.28))
+	brake.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	brake.position = Vector2(-314, -74)
+	brake.size = Vector2(154, 64)
+	root.add_child(brake)
+	brake.button_down.connect(func(): touch_brake = 1.0)
+	brake.button_up.connect(func(): touch_brake = 0.0)
+
+	var nitro := _pedal("»", "نيترو", Color(0.35, 0.55, 0.95))
+	nitro.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	nitro.position = Vector2(-150, -262)
+	nitro.size = Vector2(140, 66)
+	nitro.add_theme_font_size_override("font_size", 19)
+	root.add_child(nitro)
+	nitro.button_down.connect(func(): touch_boost = true)
+	nitro.button_up.connect(func(): touch_boost = false)
+
+	nitro_bar = ProgressBar.new()
+	nitro_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	nitro_bar.position = Vector2(-150, -276)
+	nitro_bar.size = Vector2(140, 10)
+	nitro_bar.show_percentage = false
+	nitro_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nitro_bar.max_value = 100.0
+	nitro_bar.value = 100.0
+	nitro_bar.add_theme_stylebox_override("fill", _card(Color(0.45, 0.7, 1.0), 5))
+	nitro_bar.add_theme_stylebox_override("background", _card(Color(0.05, 0.08, 0.12, 0.55), 5))
+	root.add_child(nitro_bar)
+
+
 func _update_hud() -> void:
 	score_label.text = _num(score)
 	time_label.text = "%d" % int(ceil(time_left))
 	speed_label.text = str(int(player.get("speed_kmh")))
-	rings_label.text = "حلقات: %d" % rings_hit
+	rings_label.text = "حلقات %d" % rings_hit
 	bar.value = time_left / RUN_TIME * 100.0
-	if ring and arrow:
+	nitro_bar.value = float(player.get("boost")) * 100.0
+
+	# joystick → steering + throttle
+	if stick:
+		var out: Vector2 = stick.get("output")
+		touch_steer = clampf(out.x, -1.0, 1.0)
+		if out.y < -0.15:
+			touch_gas = maxf(touch_gas, clampf(-out.y, 0.0, 1.0) * 1.0)
+		elif touch_gas < 1.0 and not Input.is_action_pressed("accelerate"):
+			touch_gas = 0.0
+
+	var cam: Camera3D = rig.get("camera")
+	if ring and arrow and cam:
 		var to: Vector3 = ring.global_position - player.global_position
 		to.y = 0.0
 		var d := to.length()
-		var fwd_c := -camera.global_transform.basis.z
+		var fwd_c := -cam.global_transform.basis.z
 		fwd_c.y = 0.0
 		fwd_c = fwd_c.normalized()
-		var right_c := camera.global_transform.basis.x
+		var right_c := cam.global_transform.basis.x
 		right_c.y = 0.0
 		right_c = right_c.normalized()
 		var rel := to.normalized()
-		var ang := atan2(rel.dot(right_c), rel.dot(fwd_c))
-		arrow.rotation = ang
-		arrow.modulate.a = clampf(d / 30.0, 0.0, 1.0)
+		arrow.rotation = atan2(rel.dot(right_c), rel.dot(fwd_c))
+		arrow.modulate.a = clampf(d / 26.0, 0.05, 1.0)
 		dist_label.text = "%d م" % int(d)
-	if knob:
-		knob.position = Vector2(126 + touch_steer * 90.0, 27)
 
 
 func _num(n: int) -> String:
@@ -613,15 +674,61 @@ func _num(n: int) -> String:
 func big_text(text: String) -> void:
 	big.text = text
 	big.modulate.a = 1.0
+	big.scale = Vector2(0.85, 0.85)
+	big.pivot_offset = Vector2(480, 42)
 	var tw := create_tween()
-	tw.tween_interval(0.7)
-	tw.tween_property(big, "modulate:a", 0.0, 0.5)
+	tw.set_parallel(true)
+	tw.tween_property(big, "scale", Vector2.ONE, 0.18)
+	tw.tween_interval(0.8)
+	tw.tween_property(big, "modulate:a", 0.0, 0.45)
 
 
 # ------------------------------------------------------------------ screens
+func show_pause() -> void:
+	if not running:
+		return
+	running = false
+	overlay.visible = true
+	_clear()
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.04, 0.07, 0.8)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(dim)
+	var box := _center(12)
+	var t := _label("إيقاف مؤقت", 44, Color(1.0, 0.85, 0.4))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	var info := _label("النقاط %s   •   الوقت %d   •   الحلقات %d" % [_num(score), int(ceil(time_left)), rings_hit], 18, Color(0.8, 0.9, 1.0))
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(info)
+	_shrink(box)
+	var resume := _btn("متابعة", Color(0.25, 0.7, 0.4), Vector2(240, 66), 26)
+	resume.pressed.connect(resume_run)
+	box.add_child(resume)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	var restart := _btn("من جديد", Color(1.0, 0.55, 0.15), Vector2(180, 62), 22)
+	restart.pressed.connect(start_run)
+	row.add_child(restart)
+	var home := _btn("القائمة", Color(0.32, 0.38, 0.58), Vector2(180, 62), 22)
+	home.pressed.connect(show_menu)
+	row.add_child(home)
+	_shrink(box)
+
+
+func resume_run() -> void:
+	overlay.visible = false
+	_clear()
+	running = true
+	touch_gas = 0.0
+	touch_steer = 0.0
+
 func _center(sep: int) -> VBoxContainer:
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(cc)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -642,66 +749,100 @@ func _clear() -> void:
 
 func show_menu() -> void:
 	running = false
+	touch_gas = 0.0
+	touch_steer = 0.0
+	touch_drift = false
+	touch_boost = false
 	hud_root.visible = false
 	overlay.visible = true
 	_clear()
+	rig.call("to_menu")
 	play_music("music_menu.ogg")
+
 	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.06, 0.09, 0.45)
+	dim.color = Color(0.03, 0.06, 0.11, 0.42)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(dim)
-	var box := _center(16)
-	var title := _label("سرعة المدينة", 66, Color(1.0, 0.8, 0.3))
+
+	var box := _center(10)
+	var title := _label("سرعة المدينة", 62, Color(1.0, 0.82, 0.3))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var sub := _label("CITY RUSH 3D", 24, Color(0.8, 0.95, 1.0))
+	var sub := _label("CITY RUSH 3D", 22, Color(0.8, 0.95, 1.0))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
-	var hint2 := _label("اجمع الحلقات الصفراء قبل نهاية الوقت — كل حلقة تضيف ٩ ثواني", 20, Color(0.95, 0.97, 1.0))
-	hint2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint2)
+
+	var card := _panel(Color(0.05, 0.09, 0.15, 0.62))
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 22)
+	pad.add_theme_constant_override("margin_right", 22)
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.add_theme_constant_override("margin_bottom", 12)
+	card.add_child(pad)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 4)
+	pad.add_child(cv)
+	var l1 := _label("اجمع الحلقات الصفراء قبل نهاية الوقت", 20, Color(0.95, 0.97, 1.0))
+	l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(l1)
+	var l2 := _label("كل حلقة: +١٠٠ نقطة و +٩ ثواني  •  اصطدام = −٢ ثانية", 17, Color(0.78, 0.86, 0.95))
+	l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(l2)
+	box.add_child(card)
+
 	if best > 0:
-		var bs := _label("أفضل نتيجة: %s" % _num(best), 22, Color(1.0, 0.85, 0.45))
+		var bs := _label("أفضل نتيجة: %s" % _num(best), 21, Color(1.0, 0.85, 0.45))
 		bs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(bs)
-	var b := _btn("ابدأ القيادة", Color(1.0, 0.55, 0.15))
+
+	var b := _btn("ابدأ القيادة", Color(1.0, 0.55, 0.15), Vector2(320, 78), 32)
 	b.pressed.connect(start_run)
 	box.add_child(b)
 	_shrink(box)
-	cam_pos = Vector3(0, 30, 46)
-	cam_look = Vector3(0, 2, 0)
-	if camera:
-		camera.global_position = cam_pos
-		camera.look_at(cam_look, Vector3.UP)
 
 
 func show_results() -> void:
 	overlay.visible = true
 	_clear()
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.05, 0.08, 0.86)
+	dim.color = Color(0.02, 0.04, 0.07, 0.86)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(dim)
-	var box := _center(16)
-	var t := _label("انتهى الوقت!", 54, Color(1.0, 0.8, 0.35))
+	var box := _center(14)
+	var t := _label("انتهى الوقت!", 52, Color(1.0, 0.82, 0.35))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	box.add_child(_label("النقاط: %s" % _num(score), 34, Color.WHITE))
-	box.get_child(box.get_child_count() - 1).set("horizontal_alignment", HORIZONTAL_ALIGNMENT_CENTER)
-	var s2 := _label("الحلقات: %d   •   أفضل نتيجة: %s" % [rings_hit, _num(best)], 22, Color(0.8, 0.95, 1.0))
-	s2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(s2)
-	_shrink(box)
+
+	var card := _panel(Color(0.06, 0.1, 0.16, 0.75))
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 30)
+	pad.add_theme_constant_override("margin_right", 30)
+	pad.add_theme_constant_override("margin_top", 14)
+	pad.add_theme_constant_override("margin_bottom", 14)
+	card.add_child(pad)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 6)
+	pad.add_child(cv)
+	var sc := _label("النقاط: %s" % _num(score), 34, Color.WHITE)
+	sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(sc)
+	var det := _label("الحلقات: %d      أفضل نتيجة: %s" % [rings_hit, _num(best)], 20, Color(0.8, 0.95, 1.0))
+	det.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(det)
+	box.add_child(card)
+
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	var again := _btn("مرة أخرى", Color(1.0, 0.55, 0.15))
+	var again := _btn("مرة أخرى", Color(1.0, 0.55, 0.15), Vector2(220, 68), 26)
 	again.pressed.connect(start_run)
 	row.add_child(again)
-	var home := _btn("القائمة", Color(0.35, 0.4, 0.6))
+	var home := _btn("القائمة", Color(0.32, 0.38, 0.58), Vector2(200, 68), 26)
 	home.pressed.connect(show_menu)
 	row.add_child(home)
+	_shrink(box)
 
 
 func _save_best() -> void:
@@ -721,57 +862,51 @@ func _load_best() -> void:
 
 # ------------------------------------------------------------------ input
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		var t := event as InputEventScreenTouch
-		if t.position.x < 960 * 0.42:
-			set_meta("steer_on", t.pressed)
-			set_meta("steer_origin", t.position if t.pressed else Vector2.ZERO)
-			if not t.pressed:
-				touch_steer = 0.0
-	elif event is InputEventScreenDrag:
-		var d := event as InputEventScreenDrag
-		if bool(get_meta("steer_on", false)):
-			var o: Vector2 = get_meta("steer_origin", d.position)
-			touch_steer = clampf((d.position.x - o.x) / 80.0, -1.0, 1.0)
-	elif event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			set_meta("steer_on", mb.pressed)
-			set_meta("steer_origin", mb.position if mb.pressed else Vector2.ZERO)
-			if not mb.pressed:
-				touch_steer = 0.0
-	elif event is InputEventMouseMotion:
-		var mm := event as InputEventMouseMotion
-		if bool(get_meta("steer_on", false)):
-			var o2: Vector2 = get_meta("steer_origin", mm.position)
-			touch_steer = clampf((mm.position.x - o2.x) / 80.0, -1.0, 1.0)
-	elif event is InputEventKey and event.pressed and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
-		show_menu()
+	if event is InputEventKey and event.pressed:
+		var k := (event as InputEventKey).physical_keycode
+		if k == KEY_ESCAPE:
+			if running:
+				show_pause()
+			else:
+				show_menu()
+		elif k == KEY_C:
+			rig.call("cycle_preset")
 
 
 # ------------------------------------------------------------------ probe
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if running:
+			show_pause()
+
+
 func _shot() -> void:
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(1.6).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/c_menu.png")
 	start_run()
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(2.2).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/c_start.png")
 	Input.action_press("accelerate")
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(1.6).timeout
 	Input.action_press("steer_right")
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(1.0).timeout
 	Input.action_release("steer_right")
-	await get_tree().create_timer(1.2).timeout
+	await get_tree().create_timer(0.8).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/c_drive.png")
-	print("PROBE score=", score, " rings=", rings_hit, " speed=", player.get("speed_kmh"), " t=", time_left, " ring=", ring.position if ring else "none")
-	Input.action_release("steer_right")
+	print("PROBE score=", score, " rings=", rings_hit, " speed=", player.get("speed_kmh"), " mode=", rig.get("mode"))
 	Input.action_press("steer_left")
 	Input.action_press("handbrake")
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/c_drift.png")
-	print("PROBE2 pos=", player.get("pos"), " drift=", player.get("drifting"), " road=", player.get("on_road"))
+	print("PROBE2 pos=", player.get("pos"), " drift=", player.get("drifting"), " mode=", rig.get("mode"))
+	Input.action_release("handbrake")
+	Input.action_press("boost")
+	await get_tree().create_timer(1.0).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/c_boost.png")
+	print("PROBE3 mode=", rig.get("mode"), " cam=", rig.call("current_camera"))
 	get_tree().quit()

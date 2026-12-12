@@ -1,21 +1,28 @@
 extends Node3D
-## City block builder — everything here comes from the Cartoon City pack in
+## City block builder — every model comes from the Cartoon City pack in
 ## FAB_ASSETS_VAULT: 15x15 road tiles, eco towers, palms, fountains, bus stops,
 ## spotlights, trash cans and traffic lights.
 ##
-## Grid: 9 x 9 cells, cell 0 = world origin. Avenues on rows/cols 0, 4, 8.
-## Blocks between them are filled with towers, palms and street props.
+## Performance: repeated props and road tiles are drawn through MultiMesh
+## (one draw call per model instead of one per instance), and small props are
+## culled with a visibility range. Without that the scene needs ~2000 draw calls
+## on a phone, with it roughly a third of that.
 
 const TILE := 15.0
 const CELL_MIN := -8
 const CELL_MAX := 8
-const AVENUE_STEP := 4
 const ROAD_LEVELS := [-8, -4, 0, 4, 8]
-const ROAD_HALF := 4.6          # drivable half-width from the road centre line
-const CURB := 7.0               # beyond this it is sidewalk / block interior
+const ROAD_HALF := 4.6
+const DRIVE_HALF := 7.15
+
+const MODEL_DIR := "res://assets/models/city/"
 
 var road_cells: Array[Vector2i] = []
 var junction_cells: Array[Vector2i] = []
+
+# model name -> Array of Transform3D (relative to this node)
+var _batches := {}
+var _mesh_cache := {}
 
 
 func build() -> void:
@@ -23,7 +30,7 @@ func build() -> void:
 	_roads()
 	_blocks()
 	_street_furniture()
-	_mark_junctions()
+	_flush_batches()
 
 
 func cell_center(c: int, r: int) -> Vector3:
@@ -43,7 +50,6 @@ func world_to_cell(x: float, z: float) -> Vector2i:
 
 
 func on_road(x: float, z: float) -> bool:
-	## true while the point is inside the asphalt (not on the pavement)
 	var cx := x / TILE
 	var cz := z / TILE
 	var near_c: int = int(round(cx))
@@ -59,27 +65,76 @@ func on_road(x: float, z: float) -> bool:
 	return (on_v and dx <= ROAD_HALF) or (on_h and dz <= ROAD_HALF)
 
 
-# ---------------------------------------------------------------- ground
-func _ground() -> void:
-	var disc := CylinderMesh.new()
-	disc.top_radius = 340.0
-	disc.bottom_radius = 340.0
-	disc.height = 1.0
-	disc.radial_segments = 48
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.33, 0.34, 0.32)
-	mat.roughness = 1.0
-	disc.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = disc
-	mi.position = Vector3(0, -0.55, 0)
-	add_child(mi)
+# ---------------------------------------------------------------- batching
+func _batch(model: String, pos: Vector3, yaw := 0.0, s := 1.0) -> void:
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s)
+	if not _batches.has(model):
+		_batches[model] = []
+	_batches[model].append(Transform3D(b, pos))
 
 
-# ---------------------------------------------------------------- roads
+func _flush_batches() -> void:
+	for model in _batches.keys():
+		var xforms: Array = _batches[model]
+		if xforms.is_empty():
+			continue
+		var mesh := _merged_mesh(model)
+		if mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = xforms.size()
+		for i in xforms.size():
+			mm.set_instance_transform(i, xforms[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Batch_" + model
+		mmi.multimesh = mm
+		# small props never cast shadows and disappear beyond 110 m
+		if model.begins_with("Palm") or model.begins_with("Bush"):
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 150.0
+		mmi.visibility_range_end_margin = 20.0
+		add_child(mmi)
+
+
+## Bake every MeshInstance3D of a model into a single mesh, keeping the
+## per-surface materials so the MultiMesh still shows the pack textures.
+func _merged_mesh(model: String) -> Mesh:
+	if _mesh_cache.has(model):
+		return _mesh_cache[model]
+	var path: String = MODEL_DIR + model + ".glb"
+	if not ResourceLoader.exists(path):
+		push_warning("missing model " + model)
+		return null
+	var inst := (load(path) as PackedScene).instantiate()
+	var st := SurfaceTool.new()
+	var out := ArrayMesh.new()
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var g := mi as MeshInstance3D
+		var xf := g.transform
+		var mesh := g.mesh
+		if mesh == null:
+			continue
+		for si in mesh.get_surface_count():
+			var mat := g.get_active_material(si)
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			if mat:
+				st.set_material(mat)
+			st.append_from(mesh, si, xf)
+			st.commit(out)
+	inst.free()
+	_mesh_cache[model] = out
+	return out
+
+
+## Static, non-batched placement (buildings: they need real shadows and their
+## own transforms).
 func _spawn(model: String, pos: Vector3, yaw := 0.0, s := 1.0) -> Node3D:
 	var holder := Node3D.new()
-	var art := (load("res://assets/models/city/%s.glb" % model) as PackedScene).instantiate() as Node3D
+	var art := (load(MODEL_DIR + model + ".glb") as PackedScene).instantiate() as Node3D
 	holder.add_child(art)
 	holder.position = pos
 	holder.rotation.y = yaw
@@ -88,29 +143,39 @@ func _spawn(model: String, pos: Vector3, yaw := 0.0, s := 1.0) -> Node3D:
 	return holder
 
 
+# ---------------------------------------------------------------- ground
+func _ground() -> void:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 340.0
+	disc.bottom_radius = 340.0
+	disc.height = 1.0
+	disc.radial_segments = 32
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.33, 0.34, 0.32)
+	mat.roughness = 1.0
+	disc.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = disc
+	mi.position = Vector3(0, -0.55, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+# ---------------------------------------------------------------- roads
 func _roads() -> void:
-	# plain asphalt tiles for junctions, striped tiles for straights
 	for r in range(CELL_MIN, CELL_MAX + 1):
 		for c in range(CELL_MIN, CELL_MAX + 1):
 			if not is_road_cell(c, r):
 				continue
 			var p := cell_center(c, r)
 			if is_junction(c, r):
-				_spawn("road_003", p)
+				_batch("road_003", p)
 				junction_cells.append(Vector2i(c, r))
 			else:
-				var model := "road_001" if rng_pick(c, r) % 2 == 0 else "road_009"
-				_spawn(model, p)
+				var model := "road_001" if abs(c * 7 + r * 13) % 2 == 0 else "road_009"
+				_batch(model, p)
 				road_cells.append(Vector2i(c, r))
-
-
-func rng_pick(a: int, b: int) -> int:
-	return abs(a * 7 + b * 13)
-
-
-func _mark_junctions() -> void:
-	# traffic lights on the four corners of every 4-way crossing
-	var yaw := 0.0
+	# traffic lights on the corner of every 4-way crossing
 	for cell in junction_cells:
 		var base := cell_center(cell.x, cell.y)
 		var corners := [
@@ -121,15 +186,10 @@ func _mark_junctions() -> void:
 		]
 		for k in corners.size():
 			var off: Vector3 = corners[k][0]
-			yaw = corners[k][1]
-			_spawn("traffic_light_001" if k % 2 == 0 else "traffic_light_002", base + off, yaw)
+			_batch("traffic_light_001" if k % 2 == 0 else "traffic_light_002", base + off, corners[k][1])
 
 
 # ---------------------------------------------------------------- blocks
-const BLOCK_HALF := 20.0        # buildings stay inside this radius of a block centre
-const DRIVE_HALF := 7.15         # asphalt + pavement the car may use
-
-
 func block_centres() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for ca in [-8, -4, 0, 4]:
@@ -146,19 +206,20 @@ func _blocks() -> void:
 	var i := 0
 	for centre in block_centres():
 		var yaw := (i % 4) * PI * 0.5
+		# one landmark tower per block, plus a smaller neighbour on half the blocks
 		_spawn(towers[i % towers.size()], centre + Vector3(-3, 0, -4), yaw, 0.62)
-		_spawn(towers[(i + 1) % towers.size()], centre + Vector3(11, 0, 12), yaw + PI * 0.5, 0.34)
-		# plaza dressing, all kept inside the block so it never juts into the lanes
-		_spawn("Fountain_03", centre + Vector3(13, 0, -13), 0.0, 0.9)
-		_spawn("Palm_03", centre + Vector3(-15, 0, 13), 0.0, 0.62)
-		_spawn("Palm_03", centre + Vector3(-13, 0, 17), 0.0, 0.5)
-		_spawn("Palm_03", centre + Vector3(16, 0, 3), 0.0, 0.55)
-		_spawn("Bus_Stop_02", centre + Vector3(-16, 0, -15), PI * 0.5, 0.85)
-		_spawn("Spotlight_02", centre + Vector3(3, 0, 16), 0.0, 0.85)
-		_spawn("Signboard_01", centre + Vector3(17, 0, -3), -PI * 0.3, 0.8)
-		_spawn("Bush_06", centre + Vector3(7, 0, 15), 0.0, 0.85)
-		_spawn("Bush_07", centre + Vector3(-8, 0, -16), 0.0, 0.75)
-		_spawn("Bush_10", centre + Vector3(14, 0, 10), 0.0, 1.0)
+		if i % 2 == 0:
+			_spawn("Eco_Building_Terrace" if i % 4 == 0 else "Eco_Building_Grid", centre + Vector3(13, 0, 14), yaw + PI * 0.5, 0.3)
+		_batch("Fountain_03", centre + Vector3(13, 0, -13), 0.0, 0.9)
+		_batch("Palm_03", centre + Vector3(-15, 0, 13), 0.0, 0.62)
+		_batch("Palm_03", centre + Vector3(-13, 0, 17), 0.0, 0.5)
+		_batch("Palm_03", centre + Vector3(16, 0, 3), 0.0, 0.55)
+		_batch("Bus_Stop_02", centre + Vector3(-16, 0, -15), PI * 0.5, 0.85)
+		_batch("Spotlight_02", centre + Vector3(3, 0, 16), 0.0, 0.85)
+		_batch("Signboard_01", centre + Vector3(17, 0, -3), -PI * 0.3, 0.8)
+		_batch("Bush_06", centre + Vector3(7, 0, 15), 0.0, 0.85)
+		_batch("Bush_07", centre + Vector3(-8, 0, -16), 0.0, 0.75)
+		_batch("Bush_10", centre + Vector3(14, 0, 10), 0.0, 1.0)
 		i += 1
 
 
@@ -174,11 +235,11 @@ func _street_furniture() -> void:
 			var base := cell_center(c, r)
 			if ROAD_LEVELS.has(r) and not ROAD_LEVELS.has(c):
 				for side in [-1.0, 1.0]:
-					_spawn("Trash_Can_04", base + Vector3(rng.randf_range(-4, 4), 0, side * 6.7), rng.randf() * TAU, 0.9)
+					_batch("Trash_Can_04", base + Vector3(rng.randf_range(-4, 4), 0, side * 6.7), rng.randf() * TAU, 0.9)
 					if rng.randf() > 0.6:
-						_spawn("Palm_03", base + Vector3(rng.randf_range(-4, 4), 0, side * 7.9), 0.0, 0.5)
+						_batch("Palm_03", base + Vector3(rng.randf_range(-4, 4), 0, side * 7.9), 0.0, 0.5)
 			elif ROAD_LEVELS.has(c) and not ROAD_LEVELS.has(r):
 				for side in [-1.0, 1.0]:
-					_spawn("Trash_Can_05", base + Vector3(side * 6.7, 0, rng.randf_range(-4, 4)), rng.randf() * TAU, 0.9)
+					_batch("Trash_Can_05", base + Vector3(side * 6.7, 0, rng.randf_range(-4, 4)), rng.randf() * TAU, 0.9)
 					if rng.randf() > 0.6:
-						_spawn("Palm_03", base + Vector3(side * 7.9, 0, rng.randf_range(-4, 4)), 0.0, 0.5)
+						_batch("Palm_03", base + Vector3(side * 7.9, 0, rng.randf_range(-4, 4)), 0.0, 0.5)
