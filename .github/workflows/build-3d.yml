@@ -64,7 +64,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p build/android
+          mkdir -p 3d/build/android build/android
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > 3d/release.keystore
           else
@@ -77,8 +77,9 @@ jobs:
 
       - name: Import + export
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/build/android"
           godot --headless --import --path 3d
-          godot --headless --path 3d --export-release "Android" build/android/RoverSalvage3D.apk
+          godot --headless --path 3d --export-release "Android" "$GITHUB_WORKSPACE/build/android/RoverSalvage3D.apk"
           ls -lh build/android/
 
       - uses: actions/upload-artifact@v4
