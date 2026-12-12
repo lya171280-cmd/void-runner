@@ -14,6 +14,8 @@ var world: Node3D
 var player: CharacterBody3D
 var player_ctl: Player3D
 var hud: CanvasLayer
+var hud_root: Control
+var ui_base: Control
 var score_label: Label
 var time_label: Label
 var wave_label: Label
@@ -854,6 +856,13 @@ func _build_hud() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(root)
+	ui_base = root
+	hud_root = Control.new()
+	hud_root.name = "GameUI"
+	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hud_root)
+	root = hud_root
 
 	# top bar
 	var top := HBoxContainer.new()
@@ -918,7 +927,7 @@ func _build_hud() -> void:
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.visible = false
-	root.add_child(overlay)
+	ui_base.add_child(overlay)
 
 
 var stick_root: Control
@@ -1047,6 +1056,8 @@ func enemy_killed(e: Node, from: Vector3) -> void:
 # =================================================================== flow
 func show_menu() -> void:
 	running = false
+	if hud_root:
+		hud_root.visible = false
 	overlay.visible = true
 	for c in overlay.get_children():
 		c.queue_free()
@@ -1125,6 +1136,8 @@ func start_run() -> void:
 		player_ctl.rapid = 0.0
 		player_ctl.triple = 0.0
 	overlay.visible = false
+	if hud_root:
+		hud_root.visible = true
 	running = true
 	if music and music.stream:
 		music.play()
