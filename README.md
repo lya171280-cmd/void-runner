@@ -4,13 +4,13 @@
 
 | اللعبة | المجلد | النوع | APK |
 |---|---|---|---|
-| 🏙️ **سرعة المدينة — City Rush 3D** | [`3d-city/`](3d-city/README.md) | مدينة مفتوحة كرتونية · جمع الحلقات · دريفت · مرور | `CityRush3D.apk` |
+| 🏙️ **سرعة المدينة — City Rush 3D** | [`3d-city/`](3d-city/README.md) | مدينة مفتوحة كرتونية · ٤ كاميرات (Phantom Camera) · جويستيك لمس · دريفت · مرور | `CityRush3D.apk` |
 | 🛡️ **حلبة الفولاذ — Steel Arena 3D** | [`3d-tanks/`](3d-tanks/README.md) | مدرعات · ٨ موجات · برج يصوّب تلقائياً | `SteelArena3D.apk` |
 
 ## 📥 التحميل
 
 من صفحة **Releases**:
-- City Rush 3D → وسم `v3d-city-1.0.0`
+- City Rush 3D → وسم `v3d-city-1.0.1`
 - Steel Arena 3D → وسم `v3d-tanks-1.0.0`
 
 كل إصدار يحوي **ملف APK واحد فقط** للعبة نفسها.
