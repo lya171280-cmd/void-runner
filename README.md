@@ -19,6 +19,12 @@
 | اللعب في المتصفح (GitHub Pages) | https://lya171280-cmd.github.io/void-runner/VoidRunner.html |
 | الـ CI (بناء APK + ويب) | https://github.com/lya171280-cmd/void-runner/actions |
 
+## 🛡️ لعبة مدرعات 3D — Steel Arena 3D (من FAB_ASSETS_VAULT)
+
+لعبة **دبابات** بمنظور علوي على حلبة دائرية، ٨ موجات، برج يصوّب تلقائياً، ودبابات Game-Ready
+بـ rig كامل (دوران برج + زاوية مدفع + ارتداد). مبنية من أصول مستودعك الخاص `FAB_ASSETS_VAULT`.
+الكود: [`3d-tanks/`](3d-tanks/README.md) — تحميل APK من Releases (وسم `v3d-tanks-1.0.0`).
+
 ## 🏎️ لعبة سباق 3D — Kart City 3D
 
 لعبة **سباق كارتنغ** ثلاثية الأبعاد (٣ لفات ضد ٣ منافسين، نيترو، منصة بداية، شاشة نتيجة).

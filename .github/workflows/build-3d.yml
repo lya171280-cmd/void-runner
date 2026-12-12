@@ -6,6 +6,7 @@ on:
     paths:
       - "3d/**"
       - "3d-kart/**"
+      - "3d-tanks/**"
       - ".github/workflows/build-3d.yml"
     tags: ["v3d-*"]
   workflow_dispatch:
@@ -31,6 +32,9 @@ jobs:
           - dir: 3d-kart
             title: Kart City 3D
             apk: KartCity3D.apk
+          - dir: 3d-tanks
+            title: Steel Arena 3D
+            apk: SteelArena3D.apk
 
     steps:
       - uses: actions/checkout@v4
