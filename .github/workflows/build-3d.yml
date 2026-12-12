@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "3d-tanks/**"
-      - "3d-drift/**"
+      - "3d-city/**"
       - ".github/workflows/build-3d.yml"
     tags: ["v3d-*"]
   workflow_dispatch:
@@ -25,9 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - dir: 3d-drift
-            title: Drift Valley 3D
-            apk: DriftValley3D.apk
+          - dir: 3d-city
+            title: City Rush 3D
+            apk: CityRush3D.apk
           - dir: 3d-tanks
             title: Steel Arena 3D
             apk: SteelArena3D.apk

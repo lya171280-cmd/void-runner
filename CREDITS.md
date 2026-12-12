@@ -1,3 +1,12 @@
+# City Rush 3D (3d-city)
+- **Cartoon City Free Low Poly 3D Models Pack** — Fab (fab.com), free licence, personal use.
+  Road tiles (`road_001/003/009`), `Eco_Building_*`, `Regular_Building_TwistedTower_Large`,
+  `Fountain_03`, `Bus_Stop_02`, `Spotlight_01/02`, `Signboard_01`, `Bush_06/07/10`, `Palm_03`,
+  `Trash_Can_04/05`, `traffic_light_001/002`, and the vehicles `Car_13` (player),
+  `Car_06`, `Car_16`, `Car_19`, `Van`, `Futuristic_Car_1` (traffic).
+- Audio: `engine.ogg`, `music_menu/game/gameover.ogg`, `hit_metal.ogg`, `pickup.wav`
+  (previously used by Drift Valley 3D, Kenney CC0 / free packs).
+
 # Credits — VOID RUNNER
 
 ## Art & Audio — Kenney (CC0 1.0 Public Domain)

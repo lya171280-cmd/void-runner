@@ -4,13 +4,13 @@
 
 | اللعبة | المجلد | النوع | APK |
 |---|---|---|---|
-| 🏎️ **وادي الدريفت — Drift Valley 3D** | [`3d-drift/`](3d-drift/README.md) | سباق دريفت · ٩٠ ثانية · نقاط كومبو | `DriftValley3D.apk` |
+| 🏙️ **سرعة المدينة — City Rush 3D** | [`3d-city/`](3d-city/README.md) | مدينة مفتوحة كرتونية · جمع الحلقات · دريفت · مرور | `CityRush3D.apk` |
 | 🛡️ **حلبة الفولاذ — Steel Arena 3D** | [`3d-tanks/`](3d-tanks/README.md) | مدرعات · ٨ موجات · برج يصوّب تلقائياً | `SteelArena3D.apk` |
 
 ## 📥 التحميل
 
 من صفحة **Releases**:
-- Drift Valley 3D → وسم `v3d-drift-1.0.0`
+- City Rush 3D → وسم `v3d-city-1.0.0`
 - Steel Arena 3D → وسم `v3d-tanks-1.0.0`
 
 كل إصدار يحوي **ملف APK واحد فقط** للعبة نفسها.
@@ -18,8 +18,8 @@
 ## 🛠️ البناء
 
 ```bash
-godot --headless --import --path 3d-drift
-godot --headless --path 3d-drift --export-release "Android" build/android/DriftValley3D.apk
+godot --headless --import --path 3d-city
+godot --headless --path 3d-city --export-release "Android" build/android/CityRush3D.apk
 
 godot --headless --import --path 3d-tanks
 godot --headless --path 3d-tanks --export-release "Android" build/android/SteelArena3D.apk
