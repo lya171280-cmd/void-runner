@@ -5,6 +5,13 @@ class_name ShellPickup
 ## Counting is guarded by `_taken`, so two overlapping frames (or two bodies
 ## touching at the same time) can never award the shell twice — that was the
 ## cause of the 0/7 counter sometimes jumping or stalling.
+##
+## FIX (v1.2.1): the pickup sphere was a magnet. A 1.9 m radius around a shell
+## that bobs ~0.85 m over the sand also swallowed the next island's shells and
+## pulled them in through crates, so the crab collected things it never touched.
+## Small shells now use a tight, centred sphere, while the larger crate-drop
+## pickup keeps the generous radius on purpose (it must be grabbable while the
+## crab is dashing past).
 
 signal collected(shell: ShellPickup, global_pos: Vector3)
 
@@ -27,8 +34,11 @@ func _ready() -> void:
 func _build() -> void:
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 1.9
+	sphere.radius = 1.15
 	shape.shape = sphere
+	# centred on the shell's *visual* height (mesh bobs at ~0.95 m), so picking a
+	# shell up means touching it — not merely walking near the sand below it
+	shape.position = Vector3(0, 0.9, 0)
 	add_child(shape)
 
 	_mesh = Node3D.new()
@@ -38,8 +48,8 @@ func _build() -> void:
 	# silhouette readable from the game camera
 	var body := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.52
-	sm.height = 0.62
+	sm.radius = 0.62
+	sm.height = 0.74
 	sm.radial_segments = 14
 	sm.rings = 8
 	sm.is_hemisphere = true
@@ -49,7 +59,7 @@ func _build() -> void:
 	mat.metallic = 0.1
 	mat.emission_enabled = true
 	mat.emission = Color(1.0, 0.42, 0.62)
-	mat.emission_energy_multiplier = 0.55
+	mat.emission_energy_multiplier = 0.8
 	mat.rim_enabled = true
 	mat.rim = 0.6
 	sm.material = mat
@@ -81,8 +91,8 @@ func _build() -> void:
 	# (A torus here rendered edge-on as a grey shard — it read as a glitch.)
 	var disc := MeshInstance3D.new()
 	var dm := CylinderMesh.new()
-	dm.top_radius = 0.72
-	dm.bottom_radius = 0.72
+	dm.top_radius = 0.85
+	dm.bottom_radius = 0.85
 	dm.height = 0.02
 	dm.radial_segments = 20
 	var gm := StandardMaterial3D.new()

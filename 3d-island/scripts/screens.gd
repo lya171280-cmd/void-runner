@@ -78,10 +78,26 @@ func _begin(title_key: String, subtitle := "", narrow := false) -> VBoxContainer
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UITheme.panel_box(Color(0.03, 0.12, 0.20, 0.94), 34, 36))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.custom_minimum_size = Vector2(880 if narrow else 980, 0)
+	card.custom_minimum_size = Vector2(minf(880.0 if narrow else 980.0, get_viewport().get_visible_rect().size.x * 0.92), 0)
 	panel_holder.add_child(card)
+
+	# Scrollable body: on a 16:9 phone in landscape the settings screen and the
+	# longer result cards used to overflow the safe area, which pushed the
+	# "continue"/"retry" buttons off-screen. A ScrollContainer keeps every
+	# action reachable with a thumb swipe; it only scrolls when it has to.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	card.add_child(scroll)
+
 	var col := UITheme.column(16)
-	card.add_child(col)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(col)
+	# A ScrollContainer reports a tiny minimum height of its own, which would
+	# collapse the card to an empty bar; fit it to the content once the caller
+	# has filled the column (deferred, so it runs after every row is added).
+	_fit_card.call_deferred(card, scroll, col)
 
 	var title := UITheme.label(tr(title_key), 56, UITheme.C_SUN, 8)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -277,9 +293,11 @@ func show_settings_from(where: String) -> void:
 	show_settings()
 
 
-func show_stage_clear(stage_name: String, score: int, time_left: float, is_last: bool) -> void:
+## Generic, apology-free result screen used for both "stage clear" and
+## "time up". `title_key` is a locale key, so nothing is English-only.
+func show_result(title_key: String, stage_name: String, score: int, time_left: float, is_last: bool) -> void:
 	current = "clear"
-	var col := _begin("CLEAR_TITLE", stage_name)
+	var col := _begin(title_key, stage_name)
 	# one stat per line: a single mixed Arabic/Latin string re-orders confusingly
 	var info := UITheme.label("%s: %d" % [tr("HUD_SCORE"), score], 30, UITheme.C_MUTED, 6)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -325,6 +343,17 @@ func show_game_over(reason_key: String, score: int, record: bool) -> void:
 	var menu := UITheme.button(tr("GAMEOVER_MENU"), UITheme.C_PAUSE, Vector2(340, 84), 30)
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	_wrap(col, menu)
+
+
+## Sizes the scroll body to its content, capped to the safe viewport. Content
+## shorter than the screen renders at natural size (no scrollbar); taller
+## content scrolls instead of pushing buttons off-screen.
+func _fit_card(card: Control, scroll: ScrollContainer, col: Control) -> void:
+	if not is_instance_valid(card) or not is_instance_valid(scroll) or not is_instance_valid(col):
+		return
+	var content := col.get_combined_minimum_size().y
+	var cap := get_viewport().get_visible_rect().size.y * 0.80
+	scroll.custom_minimum_size.y = minf(content, cap)
 
 
 # ------------------------------------------------------------------ widgets

@@ -21,6 +21,15 @@ const SOUND_FILES := {
 	"water": "res://assets/audio/hit_metal.ogg",
 }
 
+## Extra one-shots are synthesised in code so the game never ships a silent
+## "collect every shell" moment: the win chime and the countdown tick.
+const TONE := {
+	"tick": [[1180.0, 0.05]],
+	"ready": [[660.0, 0.07], [880.0, 0.09]],
+	"win": [[523.25, 0.12], [659.25, 0.12], [783.99, 0.12], [1046.5, 0.28]],
+	"gasp": [[420.0, 0.09], [300.0, 0.14]],
+}
+
 const MUSIC_FILES := {
 	"menu": "res://assets/audio/music_menu.ogg",
 	"game": "res://assets/audio/music_game.ogg",
@@ -50,6 +59,35 @@ func _ready() -> void:
 	_preload()
 
 
+## Builds a small mono PCM stream by concatenating [frequency, duration] notes.
+## No assets, no import step, no extra APK weight.
+func _synth(notes: Array) -> AudioStreamWAV:
+	var rate := 22050
+	var samples := PackedByteArray()
+	var total := 0
+	for n in notes:
+		total += int(rate * float(n[1]))
+	samples.resize(total * 2)
+	var idx := 0
+	for n in notes:
+		var freq: float = n[0]
+		var dur: float = n[1]
+		var count := int(rate * dur)
+		for i in count:
+			var t := float(i) / float(rate)
+			var env := pow(1.0 - float(i) / float(count), 2.2)  # percussive decay
+			var v := sin(TAU * freq * t) * 0.6 + sin(TAU * freq * 2.0 * t) * 0.18
+			var s16 := int(clampf(v * env, -1.0, 1.0) * 32000.0)
+			samples.encode_s16(idx * 2, s16)
+			idx += 1
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = samples
+	return wav
+
+
 func _preload() -> void:
 	for key: String in SOUND_FILES:
 		var path: String = SOUND_FILES[key]
@@ -59,6 +97,8 @@ func _preload() -> void:
 		var path: String = MUSIC_FILES[key]
 		if ResourceLoader.exists(path):
 			_streams["music_" + key] = load(path)
+	for key: String in TONE:
+		_streams[key] = _synth(TONE[key])
 
 
 ## Play a one-shot sound by key. `pitch_var` adds a little variation so repeat

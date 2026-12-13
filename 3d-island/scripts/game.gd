@@ -409,7 +409,10 @@ func _on_water(_pos: Vector3) -> void:
 		cam.shake(0.9)
 	hud.show_toast("%s -%ds" % [tr("MSG_FELL"), int(FALL_PENALTY)], Color(1, 0.55, 0.5))
 	_splash(_pos)
-	var back := world.nearest_island(_pos)
+	# Respawn on the island the crab actually fell OFF, not the nearest one to
+	# the splash: falling between two islands could drop you forward onto the
+	# island you had not reached yet, skipping a jump and a group of shells.
+	var back := world.nearest_island(_last_safe)
 	var top: Vector3 = back.get("top", _last_safe)
 	player.call("respawn", top + Vector3(0, 1.6, 0))
 	cam.snap_to_target()
@@ -581,7 +584,11 @@ func _fade_ramp(color: Color) -> GradientTexture1D:
 func _physics_process(delta: float) -> void:
 	if state != State.PLAYING:
 		return
+	var before := time_left
 	time_left = maxf(0.0, time_left - delta)
+	# audible countdown: the HUD turns red, but on a phone you cannot look
+	if time_left > 0.0 and ceil(time_left) != ceil(before) and time_left <= 10.0:
+		AudioDirector.play("tick", -14.0, 0.0)
 	hud.set_time(time_left, stage_time)
 	hud.set_dash_cooldown(player.dash_ready_ratio())
 	if player.is_on_floor():
@@ -637,11 +644,11 @@ func _stage_complete() -> void:
 	var bonus := CLEAR_BONUS + int(time_left * 10.0)
 	score += bonus
 	var record := GameSettings.report_score(score, stage + 1)
-	AudioDirector.play("pickup", -2.0, 0.02)
+	AudioDirector.play("win", -3.0, 0.0)
 	AudioDirector.play_music("win")
 	hud.set_playing(false)
 	GameSettings.vibrate(40, 0.6)
-	screens.show_stage_clear(StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count())
+	screens.show_result("CLEAR_TITLE", StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count())
 	if record:
 		hud.show_toast(tr("MSG_RECORD"), Color(0.6, 1, 0.6))
 
@@ -664,7 +671,10 @@ func _game_over(reason_key: String) -> void:
 	_set_player_active(false)
 	var record := GameSettings.report_score(score, stage + 1)
 	AudioDirector.play_music("over")
+	AudioDirector.play("gasp", -8.0, 0.0)
 	GameSettings.vibrate(90, 1.0)
+	if cam:
+		cam.shake(0.5)
 	hud.set_playing(false)
 	screens.show_game_over(reason_key, score, record)
 
@@ -677,7 +687,7 @@ func _on_language_changed(_code: String) -> void:
 		State.PAUSED:
 			screens.show_pause()
 		State.CLEAR:
-			screens.show_stage_clear(StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count())
+			screens.show_result("CLEAR_TITLE", StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count())
 		State.GAMEOVER:
 			screens.show_game_over("GAMEOVER_TITLE", score, false)
 		State.FINISH:

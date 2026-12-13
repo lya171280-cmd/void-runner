@@ -484,6 +484,11 @@ func set_playing(playing: bool) -> void:
 	if not playing:
 		hide_guide()
 		clear_toast()
+		# a level hint must not hang over the pause / settings card
+		if hint_panel and is_instance_valid(hint_panel):
+			if _hint_tw and _hint_tw.is_valid():
+				_hint_tw.kill()
+			hint_panel.visible = false
 
 
 func _process(_delta: float) -> void:
