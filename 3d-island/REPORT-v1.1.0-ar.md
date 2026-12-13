@@ -76,8 +76,8 @@ xvfb-run -a $G --path . --resolution 1280x720 -- --perf
 
 ## 5) حالة النشر — مكتملة
 
-- ✅ `main` = `52d4c37`، والوسوم: `v3d-island-1.1.0` فقط (حُذف `v3d-island-1.0.0` والـ release الخاص به).
-- ✅ Release id `480666089` وفي÷ APK واحد (asset `875737118`).
+- ✅ `main` = `6fd3e9d`، والوسوم: `v3d-island-1.1.0` فقط (حُذف `v3d-island-1.0.0` والـ release الخاص به).
+- ✅ Release id `480666089` وفيه APK واحد (asset `875737118`).
 - ✅ README الجذر و`3d-island/README.md` يشيران إلى الرابط الجديد.
 - ⏭️ المتبقي الوحيد: تجربة على جهاز أندرويد حقيقي.
 
