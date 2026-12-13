@@ -1,8 +1,8 @@
 # قافز الجزر 3D — تقرير الإصدار v1.1.0
 
 **الحزمة:** `com.arena.islandhopper3d` · versionCode 2 · minSdk 24 · targetSdk 36 · Godot 4.8 (Mobile renderer)
-**APK:** `projects/island-hopper-3d/build/android/IslandHopper3D.apk` (56.3 MB، موقّع)
-**الكود:** commit `4cb2932` في `3d-island/` · نسخة مصدر: Drive `island-hopper-3d-src-v1.1.0-final.tar.gz`
+**APK:** https://github.com/lya171280-cmd/void-runner/releases/download/v3d-island-1.1.0/IslandHopper3D.apk (56.3 MB، موقّع، تحقّقت من التحميل: نفس الملف بالبايت)
+**الكود:** commit `52d4c37` على `main` في `3d-island/` · نسخة مصدر: Drive `island-hopper-3d-src-v1.1.0-final.tar.gz`
 
 ---
 
@@ -74,14 +74,12 @@ xvfb-run -a $G --path . --resolution 1280x720 -- --perf
 
 **لم يُختبر بعد على جهاز أندرويد حقيقي:** اللمس المتعدد (عصا + قفز في نفس الوقت)، الاهتزاز، وحواف الشاشة الحقيقية. هذه أعلى أولوية في الجولة القادمة.
 
-## 5) خطوات متبقية عليك (دقيقتان)
+## 5) حالة النشر — مكتملة
 
-```bash
-cd /home/user/kenney-void-runner
-git push origin main          # يحتاج توثيقك — الجلسة الحالية بلا بيانات GitHub
-```
-ثم Release جديد اسمه `v3d-island-1.1.0` وارفع عليه `IslandHopper3D.apk` (الرابط سيصبح
-`…/releases/download/v3d-island-1.1.0/IslandHopper3D.apk`). احذف إصدار `v3d-island-1.0.0` القديم ليبقى APK واحد.
+- ✅ `main` = `52d4c37`، والوسوم: `v3d-island-1.1.0` فقط (حُذف `v3d-island-1.0.0` والـ release الخاص به).
+- ✅ Release id `480666089` وفي÷ APK واحد (asset `875737118`).
+- ✅ README الجذر و`3d-island/README.md` يشيران إلى الرابط الجديد.
+- ⏭️ المتبقي الوحيد: تجربة على جهاز أندرويد حقيقي.
 
 ## 6) قيود معروفة
 - الإضاءة/الظلال مضبوطة على lint-like، لكن الأرقام المقيسة (7.5 FPS) من مُرسِل برمجي (llvmpipe) ولا تعني شيئًا عن الجوال؛ القياس الحقيقي على الجهاز.
