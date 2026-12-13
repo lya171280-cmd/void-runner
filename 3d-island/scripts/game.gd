@@ -16,6 +16,10 @@ const COIN_SCORE := 15
 const CLEAR_BONUS := 500
 
 var state := State.MENU
+## Godot State Charts instance (scripts/gameplay/game_flow.gd). It is the
+## authority for legal transitions; `state` is the mirrored read copy so the
+## hundreds of guards across the game stay cheap and readable.
+var flow: GameFlow
 var stage := 0
 var score := 0
 var shells_found := 0
@@ -28,6 +32,7 @@ var world: IslandWorld
 var player: CrabPlayer
 var cam: ChaseCamera
 var hints: HintDirector
+var _bursts: Array[GPUParticles3D] = []
 var hud: Hud
 var screens: ScreenStack
 
@@ -54,6 +59,11 @@ func _ready() -> void:
 	world.build_environment()
 	world.apply_quality(GameSettings.quality)
 
+	flow = GameFlow.new()
+	flow.name = "GameFlow"
+	add_child(flow)
+	flow.phase_changed.connect(_on_phase_changed)
+
 	player = CrabPlayer.new()
 	player.name = "Crab"
 	add_child(player)
@@ -73,9 +83,11 @@ func _ready() -> void:
 	hints.setup(hud)
 	hud.jump_pressed.connect(func() -> void: _on_jump_edge(true))
 	hud.jump_released.connect(func() -> void: _on_jump_edge(false))
-	hud.dash_pressed.connect(func() -> void:
-		touch_dash = true
-		player.queue_dash())
+	hud.dash_pressed.connect(
+		func() -> void:
+			touch_dash = true
+			player.queue_dash()
+	)
 	hud.pause_pressed.connect(_on_pause)
 
 	screens = ScreenStack.new()
@@ -125,7 +137,7 @@ func stick_vector() -> Vector2:
 
 # ------------------------------------------------------------------ state
 func _to_menu() -> void:
-	state = State.MENU
+	_set_phase(State.MENU, "to_menu")
 	running = false
 	_set_player_active(false)
 	screens.show_menu()
@@ -192,28 +204,29 @@ func _load_stage(idx: int, play: bool) -> void:
 
 
 func _play() -> void:
-	state = State.PLAYING
+	_set_phase(State.PLAYING, "start")
 	running = true
 	_set_player_active(true)
 	screens.hide_all()
 	hud.visible = true
 	hud.set_playing(true)
 	hud.refresh_texts()
-	hud.show_toast(StageData.stage_name(stage), UIColorStage())
+	hud.show_toast(StageData.stage_name(stage), ui_color_stage())
 	AudioDirector.play_music("game")
 	# Dialogue-Manager hints: one per stage, authored in dialogue/hints.dialogue
 	if hints and hints.available:
 		hints.play(["beach_start", "mist_start", "volcano_start"][clampi(stage, 0, 2)])
 
 
-func UIColorStage() -> Color:
+func ui_color_stage() -> Color:
 	return Color(1.0, 0.9, 0.55)
 
 
 func _on_pause() -> void:
 	if state != State.PLAYING:
 		return
-	state = State.PAUSED
+	_set_phase(State.PAUSED, "pause")
+	hud.set_playing(false)  # hides the touch controls AND the hint panel
 	running = false
 	_set_player_active(false)
 	screens.show_pause()
@@ -225,6 +238,40 @@ func _resume() -> void:
 	if state != State.PAUSED:
 		return
 	_play()
+
+
+## Requests a phase change. The State Charts instance decides whether the move
+## is legal (retry from clear, resume from paused, ...); `state` follows it.
+func _set_phase(next: State, event: String) -> void:
+	if flow and flow.available:
+		flow.fire(event)
+		# The chart already mirrors into `state` via _on_phase_changed; if the
+		# event was not legal the phase simply does not change.
+		if _phase_to_state(flow.current) != next:
+			# explicit reset (e.g. a fresh run from the menu) bypasses the graph
+			state = next
+		return
+	state = next
+
+
+func _phase_to_state(phase: String) -> State:
+	match phase:
+		"playing":
+			return State.PLAYING
+		"paused":
+			return State.PAUSED
+		"clear":
+			return State.CLEAR
+		"gameover":
+			return State.GAMEOVER
+		"finished":
+			return State.FINISH
+		_:
+			return State.MENU
+
+
+func _on_phase_changed(phase: String, _previous: String) -> void:
+	state = _phase_to_state(phase)
 
 
 func _set_player_active(active: bool) -> void:
@@ -428,7 +475,11 @@ func on_player_land(impact: float) -> void:
 	AudioDirector.play("land", -12.0, 0.2)
 	if impact > 0.45:
 		GameSettings.vibrate(int(20 + impact * 30), 0.5)
-		_puff(player.global_position + Vector3(0, 0.1, 0), Color(1, 0.95, 0.85, 0.8), int(8 + impact * 8))
+		_puff(
+			player.global_position + Vector3(0, 0.1, 0),
+			Color(1, 0.95, 0.85, 0.8),
+			int(8 + impact * 8)
+		)
 	if player.is_on_floor():
 		_last_safe = player.global_position
 
@@ -438,7 +489,9 @@ func on_player_dash() -> void:
 	GameSettings.vibrate(30, 0.6)
 	if cam:
 		cam.set_dash_mode(true)
-		get_tree().create_timer(player.DASH_TIME).timeout.connect(func() -> void: cam.set_dash_mode(false))
+		get_tree().create_timer(player.DASH_TIME).timeout.connect(
+			func() -> void: cam.set_dash_mode(false)
+		)
 	_puff(player.global_position + Vector3(0, 0.3, 0), Color(0.8, 0.95, 1.0, 0.7), 10)
 
 
@@ -493,7 +546,9 @@ func _debris(pos: Vector3, color: Color) -> void:
 	get_tree().create_timer(1.4).timeout.connect(p.queue_free)
 
 
-func _particles(pos: Vector3, color: Color, amount: int, speed: float, life: float) -> GPUParticles3D:
+func _particles(
+	pos: Vector3, color: Color, amount: int, speed: float, life: float
+) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = maxi(4, int(amount * GameSettings.fx_scale()))
 	p.one_shot = true
@@ -552,13 +607,12 @@ func _particles(pos: Vector3, color: Color, amount: int, speed: float, life: flo
 	p.emitting = true
 	var tw := create_tween()
 	tw.tween_interval(life + 0.6)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(p):
-			p.queue_free())
+	tw.tween_callback(
+		func() -> void:
+			if is_instance_valid(p):
+				p.queue_free()
+	)
 	return p
-
-
-var _bursts: Array[GPUParticles3D] = []
 
 
 func _fade_curve() -> CurveTexture:
@@ -573,7 +627,9 @@ func _fade_curve() -> CurveTexture:
 
 func _fade_ramp(color: Color) -> GradientTexture1D:
 	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(color.r, color.g, color.b, color.a), Color(color.r, color.g, color.b, 0.0)])
+	g.colors = PackedColorArray(
+		[Color(color.r, color.g, color.b, color.a), Color(color.r, color.g, color.b, 0.0)]
+	)
 	g.offsets = PackedFloat32Array([0.15, 1.0])
 	var t := GradientTexture1D.new()
 	t.gradient = g
@@ -638,7 +694,7 @@ func _physics_process(delta: float) -> void:
 func _stage_complete() -> void:
 	if state != State.PLAYING:
 		return
-	state = State.CLEAR
+	_set_phase(State.CLEAR, "stage_cleared")
 	running = false
 	_set_player_active(false)
 	var bonus := CLEAR_BONUS + int(time_left * 10.0)
@@ -648,13 +704,15 @@ func _stage_complete() -> void:
 	AudioDirector.play_music("win")
 	hud.set_playing(false)
 	GameSettings.vibrate(40, 0.6)
-	screens.show_result("CLEAR_TITLE", StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count())
+	screens.show_result(
+		"CLEAR_TITLE", StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count()
+	)
 	if record:
 		hud.show_toast(tr("MSG_RECORD"), Color(0.6, 1, 0.6))
 
 
 func _finish() -> void:
-	state = State.FINISH
+	_set_phase(State.FINISH, "all_clear")
 	running = false
 	_set_player_active(false)
 	var record := GameSettings.report_score(score, StageData.count())
@@ -666,7 +724,7 @@ func _finish() -> void:
 func _game_over(reason_key: String) -> void:
 	if state == State.GAMEOVER:
 		return
-	state = State.GAMEOVER
+	_set_phase(State.GAMEOVER, "stage_failed")
 	running = false
 	_set_player_active(false)
 	var record := GameSettings.report_score(score, stage + 1)
@@ -687,7 +745,13 @@ func _on_language_changed(_code: String) -> void:
 		State.PAUSED:
 			screens.show_pause()
 		State.CLEAR:
-			screens.show_result("CLEAR_TITLE", StageData.stage_name(stage), score, time_left, stage + 1 >= StageData.count())
+			screens.show_result(
+				"CLEAR_TITLE",
+				StageData.stage_name(stage),
+				score,
+				time_left,
+				stage + 1 >= StageData.count()
+			)
 		State.GAMEOVER:
 			screens.show_game_over("GAMEOVER_TITLE", score, false)
 		State.FINISH:
@@ -736,10 +800,22 @@ func _perf() -> void:
 		worst = maxf(worst, dt)
 		samples += 1
 	var avg := total / maxf(1.0, float(samples))
-	print("PERF avg_fps=", "%.1f" % (1.0 / avg), " worst_ms=", "%.1f" % (worst * 1000.0),
-		" draw_calls=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		" objects=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
-		" quality=", GameSettings.quality, " msaa=", get_viewport().msaa_3d)
+	print(
+		"PERF avg_fps=",
+		"%.1f" % (1.0 / avg),
+		" worst_ms=",
+		"%.1f" % (worst * 1000.0),
+		" draw_calls=",
+		RenderingServer.get_rendering_info(
+			RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
+		),
+		" objects=",
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		" quality=",
+		GameSettings.quality,
+		" msaa=",
+		get_viewport().msaa_3d
+	)
 	get_tree().quit()
 
 
@@ -773,8 +849,20 @@ func _playtest() -> void:
 	while clock < 90.0 and state == State.PLAYING:
 		await get_tree().physics_frame
 		clock += get_physics_process_delta_time()
-	print("PLAYTEST bot_result state=", state, " shells=", shells_found, "/", total_shells,
-		" score=", score, " sim_seconds=", "%.1f" % clock, " pos=", player.global_position)
+	print(
+		"PLAYTEST bot_result state=",
+		state,
+		" shells=",
+		shells_found,
+		"/",
+		total_shells,
+		" score=",
+		score,
+		" sim_seconds=",
+		"%.1f" % clock,
+		" pos=",
+		player.global_position
+	)
 
 	# Deterministic fallback for CI: if the bot could not finish (physics
 	# variance), collect the remainder directly and verify the clear flow.
@@ -792,7 +880,9 @@ func _playtest() -> void:
 
 	_next_stage()
 	await get_tree().create_timer(0.8).timeout
-	print("PLAYTEST stage2=", stage, " shells=", total_shells, " state=", state, " time=", time_left)
+	print(
+		"PLAYTEST stage2=", stage, " shells=", total_shells, " state=", state, " time=", time_left
+	)
 	await _shot("/home/user/meta/shots/p_stage2.png")
 
 	player.global_position = Vector3(0, -9.0, 0)
@@ -815,9 +905,28 @@ func _probe() -> void:
 	print("PROBE jump_y=", player.global_position.y, " on_floor=", player.is_on_floor())
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/p_jump.png")
-	print("PROBE cam_phantom=", cam.using_phantom, " cam=", cam.camera, " fov=", cam.camera.fov if cam.camera else -1)
-	print("PROBE stage=", stage, " pos=", player.global_position, " shells=", shells_found, "/", total_shells,
-		" time=", time_left, " state=", state)
+	print(
+		"PROBE cam_phantom=",
+		cam.using_phantom,
+		" cam=",
+		cam.camera,
+		" fov=",
+		cam.camera.fov if cam.camera else -1
+	)
+	print(
+		"PROBE stage=",
+		stage,
+		" pos=",
+		player.global_position,
+		" shells=",
+		shells_found,
+		"/",
+		total_shells,
+		" time=",
+		time_left,
+		" state=",
+		state
+	)
 	Input.action_release("move_forward")
 	_on_pause()
 	await get_tree().create_timer(0.5).timeout

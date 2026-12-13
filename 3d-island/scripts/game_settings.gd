@@ -87,17 +87,23 @@ func apply_quality() -> void:
 	match quality:
 		Quality.LOW:
 			RenderingServer.directional_shadow_atlas_set_size(1024, true)
-			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
+			RenderingServer.positional_soft_shadow_filter_set_quality(
+				RenderingServer.SHADOW_QUALITY_HARD
+			)
 			viewport.msaa_3d = Viewport.MSAA_DISABLED
 			viewport.scaling_3d_scale = 0.85
 		Quality.HIGH:
 			RenderingServer.directional_shadow_atlas_set_size(4096, true)
-			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+			RenderingServer.positional_soft_shadow_filter_set_quality(
+				RenderingServer.SHADOW_QUALITY_SOFT_HIGH
+			)
 			viewport.msaa_3d = Viewport.MSAA_4X
 			viewport.scaling_3d_scale = 1.0
 		_:
 			RenderingServer.directional_shadow_atlas_set_size(2048, true)
-			RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+			RenderingServer.positional_soft_shadow_filter_set_quality(
+				RenderingServer.SHADOW_QUALITY_SOFT_LOW
+			)
 			viewport.msaa_3d = Viewport.MSAA_2X
 			viewport.scaling_3d_scale = 1.0
 

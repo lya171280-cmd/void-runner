@@ -1,5 +1,5 @@
-extends Area3D
 class_name ShellPickup
+extends Area3D
 ## A collectible shell: bobs, spins, sparkles, and can only be counted once.
 ##
 ## Counting is guarded by `_taken`, so two overlapping frames (or two bodies
@@ -80,7 +80,9 @@ func _build() -> void:
 	ribs.instance_count = 7
 	for i in 7:
 		var a := PI * float(i) / 6.0 - PI * 0.42
-		var xf := Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * 0.26, 0.28 - absf(cos(a)) * 0.05, cos(a) * 0.26))
+		var xf := Transform3D(
+			Basis(Vector3.UP, a), Vector3(sin(a) * 0.26, 0.28 - absf(cos(a)) * 0.05, cos(a) * 0.26)
+		)
 		ribs.set_instance_transform(i, xf)
 	var rib_node := MultiMeshInstance3D.new()
 	rib_node.multimesh = ribs

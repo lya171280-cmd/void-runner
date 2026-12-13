@@ -1,5 +1,5 @@
-extends CharacterBody3D
 class_name CrabPlayer
+extends CharacterBody3D
 ## The crab: camera-relative movement, buffered jump + coyote time, double jump,
 ## dash with cooldown, model-pivot rotation, squash & stretch, dust.
 ##
@@ -49,6 +49,10 @@ var cam_pitch := -0.6
 var jumps_left := 2
 var coyote := 0.0
 var jump_buffer := 0.0
+var dash_buffer_pending := false
+var _bot_dir := Vector3.ZERO
+var _bot_frames := 0
+var _bot_last := Vector3.ZERO
 
 var dash_t := 0.0
 var dash_cd := 0.0
@@ -86,7 +90,9 @@ func setup(p_main: Node3D) -> void:
 	model_pivot.name = "ModelPivot"
 	add_child(model_pivot)
 
-	art = (load("res://assets/models/char/SK_Island_Crab.glb") as PackedScene).instantiate() as Node3D
+	art = (
+		(load("res://assets/models/char/SK_Island_Crab.glb") as PackedScene).instantiate() as Node3D
+	)
 	art.scale = Vector3.ONE * ART_SCALE
 	# the pack's crab looks down +Z, which is what we rotate to, so no extra
 	# 180-degree flip is needed here (verified with a top-down screenshot)
@@ -202,12 +208,6 @@ func queue_dash() -> void:
 		dash_buffer_pending = true
 
 
-var dash_buffer_pending := false
-var _bot_dir := Vector3.ZERO
-var _bot_frames := 0
-var _bot_last := Vector3.ZERO
-
-
 func is_dashing() -> bool:
 	return dash_t > 0.0
 
@@ -249,7 +249,9 @@ func _physics_process(delta: float) -> void:
 	jump_buffer = maxf(0.0, jump_buffer - delta)
 
 	# ---- dash start
-	var want_dash: bool = Input.is_action_just_pressed("dash") or dash_buffer_pending or bool(main.get("touch_dash"))
+	var want_dash: bool = (
+		Input.is_action_just_pressed("dash") or dash_buffer_pending or bool(main.get("touch_dash"))
+	)
 	dash_buffer_pending = false
 	if running and want_dash and dash_cd <= 0.0:
 		var dir: Vector3 = wish if wish.length() > 0.1 else Vector3(sin(_facing), 0, cos(_facing))
@@ -288,7 +290,9 @@ func _physics_process(delta: float) -> void:
 		coyote = maxf(0.0, coyote - delta)
 		air_time += delta
 
-	var want_jump: bool = Input.is_action_just_pressed("jump") or (main.call("consume_jump") as bool)
+	var want_jump: bool = (
+		Input.is_action_just_pressed("jump") or (main.call("consume_jump") as bool)
+	)
 	if running and want_jump:
 		jump_buffer = JUMP_BUFFER
 	if jump_buffer > 0.0 and (coyote > 0.0 or jumps_left > 0):
@@ -308,7 +312,11 @@ func _physics_process(delta: float) -> void:
 	var g := GRAVITY
 	if velocity.y < 0.0:
 		g *= FALL_MULT
-	elif velocity.y > 0.0 and not Input.is_action_pressed("jump") and not bool(main.get("touch_jump_held")):
+	elif (
+		velocity.y > 0.0
+		and not Input.is_action_pressed("jump")
+		and not bool(main.get("touch_jump_held"))
+	):
 		g *= 1.9
 	velocity.y = maxf(velocity.y - g * delta, -MAX_FALL)
 

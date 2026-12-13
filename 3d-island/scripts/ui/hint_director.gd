@@ -1,5 +1,5 @@
-extends Node
 class_name HintDirector
+extends Node
 ## In-game hints, authored in **Dialogue Manager**'s `.dialogue` format
 ## (`res://dialogue/hints.dialogue`) and rendered through the existing HUD.
 ##

@@ -1,5 +1,5 @@
-extends Control
 class_name TouchActionButton
+extends Control
 ## Multitouch-safe action button (jump / dash).
 ##
 ## Godot's `Button` tracks a single mouse pointer, so holding the joystick

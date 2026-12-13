@@ -1,5 +1,5 @@
-extends Control
 class_name VirtualStick
+extends Control
 ## Analog virtual joystick, multitouch-safe.
 ##
 ## Owns exactly one touch index (the first one inside its zone), so the thumb

@@ -1,5 +1,5 @@
-extends Node3D
 class_name IslandWorld
+extends Node3D
 ## Builds and owns all level geometry: sky, sea, islands, props, collectibles,
 ## hazards and the goal shrine. The world never touches the UI or the score —
 ## it emits signals and Game.gd decides what they mean.
@@ -220,7 +220,11 @@ func _build_clouds() -> void:
 			var puff := MeshInstance3D.new()
 			puff.mesh = cloud_mesh
 			puff.material_override = mat
-			puff.position = Vector3(local_rng.randf_range(-14.0, 14.0), local_rng.randf_range(-2.5, 2.5), local_rng.randf_range(-9.0, 9.0))
+			puff.position = Vector3(
+				local_rng.randf_range(-14.0, 14.0),
+				local_rng.randf_range(-2.5, 2.5),
+				local_rng.randf_range(-9.0, 9.0)
+			)
 			var sc := local_rng.randf_range(0.8, 1.6)
 			puff.scale = Vector3(sc, sc * local_rng.randf_range(0.45, 0.7), sc)
 			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -369,13 +373,18 @@ func _make_island(center: Vector3, radius: float) -> void:
 	_add_pebbles(holder, radius)
 	_add_props(holder, radius, center)
 
-	islands.append({
-		"node": holder,
-		"center": center,
-		"radius": radius,
-		"top": center + Vector3(0, 0.35, 0),
-		"body": body,
-	})
+	(
+		islands
+		. append(
+			{
+				"node": holder,
+				"center": center,
+				"radius": radius,
+				"top": center + Vector3(0, 0.35, 0),
+				"body": body,
+			}
+		)
+	)
 	island_built.emit(islands.size() - 1, center, radius)
 
 
@@ -392,13 +401,25 @@ func _add_rock_rim(holder: Node3D, radius: float) -> void:
 		var a := TAU * float(k) / float(count) + rng.randf_range(-0.10, 0.10)
 		var r := radius * rng.randf_range(0.86, 0.95)
 		var sc := rng.randf_range(0.50, 0.85) * clampf(radius / 6.0, 0.7, 1.25)
-		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.12, 0.12), a + rng.randf_range(-0.6, 0.6), rng.randf_range(-0.12, 0.12))).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.15), sc))
+		var basis := (
+			Basis
+			. from_euler(
+				Vector3(
+					rng.randf_range(-0.12, 0.12),
+					a + rng.randf_range(-0.6, 0.6),
+					rng.randf_range(-0.12, 0.12)
+				)
+			)
+			. scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.15), sc))
+		)
 		xforms.append(Transform3D(basis, Vector3(cos(a) * r, -0.22, sin(a) * r)))
 	_instanced_prop(holder, ROCK, xforms, "RimRocks")
 
 
 ## Turns a prop scene into one or two MultiMeshInstance3D (solid + outline).
-func _instanced_prop(holder: Node3D, path: String, xforms: Array[Transform3D], node_name: String) -> void:
+func _instanced_prop(
+	holder: Node3D, path: String, xforms: Array[Transform3D], node_name: String
+) -> void:
 	var ps := load(path) as PackedScene
 	if ps == null or xforms.is_empty():
 		return
@@ -416,7 +437,11 @@ func _instanced_prop(holder: Node3D, path: String, xforms: Array[Transform3D], n
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = node_name + ("_Outline" if g.name.ends_with("Outline") else "")
 		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if g.name.ends_with("Outline") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if g.name.ends_with("Outline")
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
 		holder.add_child(mmi)
 	src.free()
 

@@ -1,5 +1,5 @@
-extends RefCounted
 class_name UITheme
+extends RefCounted
 ## Shared look-and-feel for Island Hopper: one place for the Arabic font,
 ## colours, rounded panels and button skins. Anything visual that more than
 ## one screen uses lives here so the game never drifts out of style.
@@ -31,7 +31,9 @@ static func font() -> Font:
 	if _font == null:
 		# Fallback: a system font that has Arabic coverage, then the built-in.
 		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray(["Cairo", "Noto Sans Arabic", "DejaVu Sans", "sans-serif"])
+		sf.font_names = PackedStringArray(
+			["Cairo", "Noto Sans Arabic", "DejaVu Sans", "sans-serif"]
+		)
 		_font = sf
 	return _font
 
@@ -123,12 +125,16 @@ static func button(text: String, accent := C_OK, size := Vector2(360, 96), font_
 	b.add_theme_stylebox_override("focus", _btn_style(accent.lightened(0.25), 1.0, 4))
 	b.add_theme_stylebox_override("disabled", _btn_style(accent.darkened(0.4), 0.6))
 	# tactile press: the button shrinks slightly while held
-	b.button_down.connect(func() -> void:
-		var tw := b.create_tween()
-		tw.tween_property(b, "scale", Vector2(0.96, 0.96), 0.06))
-	b.button_up.connect(func() -> void:
-		var tw := b.create_tween()
-		tw.tween_property(b, "scale", Vector2.ONE, 0.12))
+	b.button_down.connect(
+		func() -> void:
+			var tw := b.create_tween()
+			tw.tween_property(b, "scale", Vector2(0.96, 0.96), 0.06)
+	)
+	b.button_up.connect(
+		func() -> void:
+			var tw := b.create_tween()
+			tw.tween_property(b, "scale", Vector2.ONE, 0.12)
+	)
 	b.pivot_offset = size * 0.5
 	return b
 

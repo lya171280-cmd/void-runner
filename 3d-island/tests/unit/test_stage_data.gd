@@ -2,8 +2,8 @@ extends GutTest
 ## Verifies the level table is internally consistent: every stage has a start
 ## island, a goal index that exists, positive time, and gaps the crab can clear.
 
-const MAX_JUMP_GAP := 4.6   # metres a plain running jump clears (JUMP_V 10.2, WALK 6.6)
-const MAX_DASH_GAP := 7.0   # metres with dash-jump
+const MAX_JUMP_GAP := 4.6  # metres a plain running jump clears (JUMP_V 10.2, WALK 6.6)
+const MAX_DASH_GAP := 7.0  # metres with dash-jump
 
 
 func test_three_stages() -> void:
@@ -47,7 +47,11 @@ func test_gaps_are_jumpable() -> void:
 			if k + 1 == int(StageData.get_level(i)["goal"]):
 				pass  # the goal hop is allowed to need a dash
 			else:
-				assert_lt(gap, MAX_JUMP_GAP, "stage %d: hop %d->%d must not need a dash (%.1f m)" % [i, k, k + 1, gap])
+				assert_lt(
+					gap,
+					MAX_JUMP_GAP,
+					"stage %d: hop %d->%d must not need a dash (%.1f m)" % [i, k, k + 1, gap]
+				)
 
 
 func test_stage_names_localised() -> void:

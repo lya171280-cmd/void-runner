@@ -1,5 +1,5 @@
-extends Area3D
 class_name RollingCoconut
+extends Area3D
 ## Rolling hazard: patrols between two points, knocks the crab back on contact.
 ## Broadcasts `hit_player(pos)` so the game can subtract time and shake the cam.
 
@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 			break
 		if body is CharacterBody3D:
 			var p := body as CharacterBody3D
-			var away := (p.global_position - global_position)
+			var away := p.global_position - global_position
 			away.y = 0
 			if away.length() < 0.01:
 				away = Vector3.FORWARD

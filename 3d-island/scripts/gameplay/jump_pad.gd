@@ -1,5 +1,5 @@
-extends Area3D
 class_name JumpPad
+extends Area3D
 ## Launch pad: while the crab stands on it, it is thrown upward and forward.
 ## Cheaper and more reliable than a physics spring because it is triggered by
 ## the player itself (no rigid body involved).

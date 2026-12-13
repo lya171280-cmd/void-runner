@@ -1,5 +1,5 @@
-extends Node3D
 class_name ChaseCamera
+extends Node3D
 ## Third-person follow camera.
 ##
 ## Two layers:
@@ -44,6 +44,7 @@ var _touch_index := -1
 ## Phantom Camera nodes (created at runtime, only when the addon exists).
 var _host: Node = null
 var _pcam: Node = null
+var _pcam_anchor: Node3D = null
 
 
 func _ready() -> void:
@@ -117,7 +118,7 @@ func _try_build_phantom() -> bool:
 	pcam.name = "PhantomCamera"
 	pitch_node.add_child(pcam)
 	_pcam = pcam
-	pcam.set("follow_mode", 0)   # FollowMode.NONE — our transform is the truth
+	pcam.set("follow_mode", 0)  # FollowMode.NONE — our transform is the truth
 	pcam.set("look_at_mode", 0)  # LookAtMode.NONE
 	pcam.set("priority", 10)
 	pcam.set("tween_duration", 0.25)
@@ -127,9 +128,6 @@ func _try_build_phantom() -> bool:
 
 	camera.current = true
 	return true
-
-
-var _pcam_anchor: Node3D = null
 
 
 ## Built-in fallback: yaw → pitch → SpringArm3D → Camera3D.

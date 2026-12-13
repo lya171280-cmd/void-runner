@@ -1,5 +1,5 @@
-extends AnimatableBody3D
 class_name MovingPlatform
+extends AnimatableBody3D
 ## Floating platform that shuttles between two points. AnimatableBody3D moves
 ## the crab correctly because its motion is kinematic (sync_to_physics).
 

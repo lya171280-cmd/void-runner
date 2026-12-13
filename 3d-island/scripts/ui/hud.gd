@@ -1,5 +1,5 @@
-extends CanvasLayer
 class_name Hud
+extends CanvasLayer
 ## In-game HUD.
 ##
 ## Layout rules that fix the old overlap bug:
@@ -37,11 +37,13 @@ var dash_btn: TouchActionButton
 var pause_btn: Button
 var fps_label: Label
 
-var _toast_tw: Tween
 var hint_panel: PanelContainer
 var hint_label: Label
+var _toast_tw: Tween
 var _hint_tw: Tween = null
 var _scale_factor := 1.0
+var _keyed: Array[Dictionary] = []
+var _best_shown := 0
 
 
 func _ready() -> void:
@@ -86,8 +88,8 @@ func _apply_safe_area() -> void:
 		var sy := vp.y / float(win.y)
 		var left := int(maxf(0.0, area.position.x) * sx)
 		var top := int(maxf(0.0, area.position.y) * sy)
-		var right := int(maxf(0.0, (win.x - area.end.x)) * sx)
-		var bottom := int(maxf(0.0, (win.y - area.end.y)) * sy)
+		var right := int(maxf(0.0, win.x - area.end.x) * sx)
+		var bottom := int(maxf(0.0, win.y - area.end.y) * sy)
 		safe.add_theme_constant_override("margin_left", maxi(d, left))
 		safe.add_theme_constant_override("margin_top", maxi(d, top + 12))
 		safe.add_theme_constant_override("margin_right", maxi(d, right))
@@ -324,7 +326,6 @@ func _on_settings_changed(section: String, _key: String) -> void:
 
 
 # ------------------------------------------------------------------ api
-var _keyed: Array[Dictionary] = []
 
 
 ## Static label bound to a translation key, so refresh_texts() can re-translate.
@@ -365,9 +366,6 @@ func set_time(seconds_left: float, total: float) -> void:
 	if fill:
 		fill.bg_color = Color(0.35, 0.85, 0.55) if ratio > 0.35 else Color(0.94, 0.42, 0.34)
 	time_value.label_settings.font_color = Color(1, 0.55, 0.45) if ratio < 0.2 else UITheme.C_WHITE
-
-
-var _best_shown := 0
 
 
 func set_best(value: int) -> void:
@@ -454,9 +452,14 @@ func update_guide(cam: Camera3D, target_pos: Vector3, metres: float, on_screen_o
 	if dir.length() < 0.001:
 		dir = Vector2(0, 1)
 	var margin := 130.0
-	var inside := on_screen_ok and not behind \
-		and sp.x > margin and sp.y > margin + 120.0 \
-		and sp.x < vp.x - margin and sp.y < vp.y - margin - 120.0
+	var inside := (
+		on_screen_ok
+		and not behind
+		and sp.x > margin
+		and sp.y > margin + 120.0
+		and sp.x < vp.x - margin
+		and sp.y < vp.y - margin - 120.0
+	)
 	var pos := sp
 	if not inside:
 		var radius := minf(vp.x, vp.y) * 0.34

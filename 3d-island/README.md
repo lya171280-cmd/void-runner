@@ -21,19 +21,30 @@
 
 ## 📥 التحميل
 
-**[IslandHopper3D.apk — v1.2.0](https://github.com/lya171280-cmd/void-runner/releases/download/v3d-island-1.2.1/IslandHopper3D.apk)**
-(موقّع، 62.7 ميجابايت، arm64 + arm32، versionCode 4)
+**[IslandHopper3D.apk — v1.2.0](https://github.com/lya171280-cmd/void-runner/releases/download/v3d-island-1.3.0/IslandHopper3D.apk)**
+(موقّع، 62.9 ميجابايت، arm64 + arm32، versionCode 5)
 
-## 🧩 إضافات Godot المستخدمة
+## 🧩 أدوات النظام البيئي المستخدمة
 
-| الإضافة | الاستخدام في اللعبة |
+| الأداة | الاستخدام الفعلي |
 |---|---|
-| **Phantom Camera** v0.12.1.1 | كاميرا مطاردة احترافية + بديل SpringArm تلقائي |
-| **Beehave** v2.9.3 | شجرة سلوك للسلطعون الآلي (اختبار اللعب الذاتي) |
-| **Dialogue Manager** v4.2.0 | نصوص إرشادات المراحل بالعربية في `dialogue/hints.dialogue` |
-| **GUT** v9.7.1 | 18 اختبار وحدة / 98 تحقّق |
+| **Godot State Charts** v0.22.5 | آلة حالة الجلسة (`scripts/gameplay/game_flow.gd`) — 7 اختبارات |
+| **Phantom Camera** v0.12.1.1 | كاميرا مطاردة + بديل SpringArm تلقائي |
+| **Beehave** v2.9.3 | شجرة سلوك السلطعون الآلي (اختبار اللعب الذاتي) |
+| **Dialogue Manager** v4.2.0 | إرشادات المراحل بالعربية في `dialogue/hints.dialogue` |
+| **GUT** v9.7.1 | 25 اختبار / 110 تحقّق |
+| **Jolt Physics** | محرّك الفيزياء (مدمج في 4.8) |
+| **gdtoolkit** | `gdformat` + `gdlint` قبل كل كوميت |
+| **tools/check.sh** | بوّابة تطوير كاملة (تنسيق/فحص/اختبار/لعب آلي/أداء) |
 
-التفاصيل الكاملة في [`ADDONS-ar.md`](ADDONS-ar.md).
+التفاصيل الكاملة في [`ADDONS-ar.md`](ADDONS-ar.md) وخريطة الكود المولّدة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## 🆕 الجديد في 1.3.0 (تطوير مدفوع بأدوات Godot)
+- **آلة حالة حقيقية** (Godot State Charts) بدل `enum`: انتقالات مُعلنة، غير الشرعي مرفوض، ومُختبرة.
+- **Jolt Physics** كمحرّك فيزياء (دقة أعلى للاندفاع/المنصات على أندرويد).
+- **بوّابة تطوير** `tools/check.sh`: gdformat → gdlint → import → GUT → playtest → perf.
+- **توليد وثائق** `tools/gen_docs.gd` → `docs/ARCHITECTURE.md` (لا تتقادم الوثائق).
+- إصلاح صوت النقر الصامت، وإخفاء لوحة الإرشاد عند الإيقاف، واستخدام `crate.hit(from_pos)`.
 
 ## 🆕 الجديد في 1.2.1 (إصلاحات لعب)
 - **إعادة الإحياء في المكان الصحيح**: كان الإحياء بعد السقوط يختار أقرب جزيرة إلى *نقطة السقوط*،

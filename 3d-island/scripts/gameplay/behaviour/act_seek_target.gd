@@ -1,7 +1,6 @@
 extends ActionLeaf
 ## Walks (and hops) toward the `target` vector on the blackboard.
 
-
 ## Seconds without progress before the bot tries a hop, then a dash.
 const STUCK_HOP := 0.55
 const STUCK_DASH := 1.30
@@ -11,6 +10,8 @@ var _stuck := 0.0
 
 
 func tick(actor: Node, blackboard: Blackboard) -> int:
+	if actor:
+		pass  # the addon passes its actor; the brain already holds the crab
 	var brain: CrabBrain = blackboard.get_value("brain")
 	var target_pos: Variant = blackboard.get_value("target")
 	if brain == null or target_pos == null:

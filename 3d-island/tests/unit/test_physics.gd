@@ -20,8 +20,9 @@ func test_dash_jump_clears_widest_gap() -> void:
 
 
 func test_double_jump_is_higher_than_single() -> void:
-	assert_gt(CRAB.JUMP_V + CRAB.DOUBLE_JUMP_V, CRAB.JUMP_V * 1.5,
-		"double jump must add real height")
+	assert_gt(
+		CRAB.JUMP_V + CRAB.DOUBLE_JUMP_V, CRAB.JUMP_V * 1.5, "double jump must add real height"
+	)
 
 
 func test_dash_cooldown_is_finite_and_positive() -> void:

@@ -12,8 +12,10 @@ extends GutTest
 ## debugger that the test runner does not have.
 
 
-class FakePlayer extends Node3D:
+class FakePlayer:
+	extends Node3D
 	var floor := true
+
 	func is_on_floor() -> bool:
 		return floor
 

@@ -1,5 +1,5 @@
-extends RefCounted
 class_name StageData
+extends RefCounted
 ## Static level definitions. Positions are in metres on the XZ plane; `r` is the
 ## island radius, `y` an optional height offset. Every stage lists its islands,
 ## how many shells to place, the goal island index and a time limit.
@@ -13,7 +13,8 @@ const LEVELS: Array = [
 		"name_key": "STAGE_BEACH",
 		"name_ar": "الشاطئ الهادئ",
 		"name_en": "Quiet Beach",
-		"islands": [
+		"islands":
+		[
 			[0.0, 0.0, 4.6, 0.0],
 			[9.0, 2.0, 3.2, 0.5],
 			[10.0, 11.5, 3.2, 1.4],
@@ -30,7 +31,8 @@ const LEVELS: Array = [
 		"name_key": "STAGE_MIST",
 		"name_ar": "الأرخبيل الغائم",
 		"name_en": "Misty Archipelago",
-		"islands": [
+		"islands":
+		[
 			[0.0, 0.0, 4.6, 0.0],
 			[9.0, -5.5, 3.4, 0.0],
 			[16.5, 2.5, 3.2, 1.0],
@@ -48,7 +50,8 @@ const LEVELS: Array = [
 		"name_key": "STAGE_VOLCANO",
 		"name_ar": "جزيرة البركان",
 		"name_en": "Volcano Isle",
-		"islands": [
+		"islands":
+		[
 			[0.0, 0.0, 4.2, 0.0],
 			[8.0, 5.5, 3.2, 0.8],
 			[14.0, -1.5, 3.2, 0.0],

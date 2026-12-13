@@ -1,5 +1,5 @@
-extends StaticBody3D
 class_name CrateBox
+extends StaticBody3D
 ## Breakable wooden crate. Dash or jump-land hard on it to smash it; it drops a
 ## shell (or coins) and leaves a short-lived debris puff.
 
@@ -33,7 +33,10 @@ func _ready() -> void:
 	shape.position.y = 0.62
 	add_child(shape)
 
-	_art = (load("res://assets/models/props/SM_Island_Crate.glb") as PackedScene).instantiate() as Node3D
+	_art = (
+		(load("res://assets/models/props/SM_Island_Crate.glb") as PackedScene).instantiate()
+		as Node3D
+	)
 	_art.scale = Vector3.ONE * 1.35
 	add_child(_art)
 
@@ -59,6 +62,10 @@ func hit(damage := 1, from_pos := Vector3.ZERO) -> void:
 	if _broken:
 		return
 	_hp -= damage
+	# shove the crate away from whatever hit it, so the impact reads even
+	# before it breaks (uses the attacker position the caller already passes)
+	if from_pos != Vector3.ZERO:
+		push(global_position - from_pos, 0.16)
 	# nudge and wobble so a hit always reads
 	var tw := create_tween()
 	tw.set_parallel(true)

@@ -99,6 +99,11 @@ func _preload() -> void:
 			_streams["music_" + key] = load(path)
 	for key: String in TONE:
 		_streams[key] = _synth(TONE[key])
+	# UI bus-click: the pause/settings buttons call play("click") but the table
+	# never had a "click" entry, so every tap was silent (silent regression that
+	# no test caught because the sfx pool just ignores unknown keys).
+	_streams["click"] = _synth([[1560.0, 0.035]])
+	_streams["ready"] = _synth(TONE["ready"])
 
 
 ## Play a one-shot sound by key. `pitch_var` adds a little variation so repeat
@@ -138,10 +143,12 @@ func play_music(name: String, volume_db := -12.0) -> void:
 	if _music.playing:
 		_tween = create_tween()
 		_tween.tween_property(_music, "volume_db", -40.0, MUSIC_FADE * 0.5)
-		_tween.tween_callback(func() -> void:
-			_music.stream = stream
-			_music.volume_db = -40.0
-			_music.play())
+		_tween.tween_callback(
+			func() -> void:
+				_music.stream = stream
+				_music.volume_db = -40.0
+				_music.play()
+		)
 		_tween.tween_property(_music, "volume_db", volume_db, MUSIC_FADE)
 	else:
 		_music.stream = stream

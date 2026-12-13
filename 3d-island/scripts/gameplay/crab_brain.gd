@@ -1,5 +1,5 @@
-extends RefCounted
 class_name CrabBrain
+extends RefCounted
 ## Pure decision logic for a bot-controlled crab, driven by a **Beehave**
 ## behaviour tree (addons/beehave).
 ##
@@ -78,7 +78,9 @@ func steer_toward(point: Vector3) -> Vector2:
 
 
 func should_jump(point: Vector3) -> bool:
-	var flat := Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length()
+	var flat := (
+		Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length()
+	)
 	# jump when close to the edge of the current island and the target is beyond
 	if not on_ground_near(point) and flat < 3.0:
 		return true
@@ -92,7 +94,9 @@ func should_jump(point: Vector3) -> bool:
 func arrived(point: Vector3) -> bool:
 	# horizontal test: shells hover ~1.5 m above the sand, so a 3D distance
 	# check would report "far" while the crab is already standing under it
-	var flat := Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length()
+	var flat := (
+		Vector2(point.x - player.global_position.x, point.z - player.global_position.z).length()
+	)
 	return flat < ARRIVE
 
 

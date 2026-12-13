@@ -1,5 +1,5 @@
-extends Node
 class_name CrabBot
+extends Node
 ## Attaches a Beehave behaviour tree to the crab. Used by:
 ##   * the automated smoke test (`godot -- --playtest`), and
 ##   * the "bot demo" flag for level balancing.
@@ -9,6 +9,12 @@ class_name CrabBot
 ## nothing and the game keeps working.
 
 const LEAF_DIR := "res://scripts/gameplay/behaviour/"
+const PATHS := {
+	"tree": "res://addons/beehave/nodes/beehave_tree.gd",
+	"board": "res://addons/beehave/blackboard.gd",
+	"selector": "res://addons/beehave/nodes/composites/selector.gd",
+	"sequence": "res://addons/beehave/nodes/composites/sequence.gd",
+}
 
 var brain: CrabBrain
 var tree: Node = null
@@ -27,14 +33,6 @@ func _physics_process(_delta: float) -> void:
 	# The tree ticks itself once built; nothing to do here except keep the
 	# brain pointing at a live goal/shell list.
 	pass
-
-
-const PATHS := {
-	"tree": "res://addons/beehave/nodes/beehave_tree.gd",
-	"board": "res://addons/beehave/blackboard.gd",
-	"selector": "res://addons/beehave/nodes/composites/selector.gd",
-	"sequence": "res://addons/beehave/nodes/composites/sequence.gd",
-}
 
 
 ## Loads a Beehave script by path. ClassDB.class_exists() returns false for

@@ -413,6 +413,7 @@ locale/fallback="ar"
 [physics]
 
 3d/default_gravity=24.0
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 
