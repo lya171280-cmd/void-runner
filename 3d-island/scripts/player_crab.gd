@@ -7,7 +7,7 @@ const WALK_SPEED := 6.4
 const RUN_SPEED := 9.6
 const ACCEL := 42.0
 const FRICTION := 26.0
-const JUMP_V := 9.4
+const JUMP_V := 9.8
 const GRAVITY := 22.0
 const DASH_SPEED := 21.0
 const DASH_TIME := 0.22
@@ -144,7 +144,10 @@ func _physics_process(delta: float) -> void:
 			if jumps_left == 0:
 				main.call("puff", global_position)
 
-	velocity.y -= GRAVITY * delta
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif velocity.y < 0.0:
+		velocity.y = -0.5  # small downward bias keeps the capsule glued to slopes
 	if velocity.y < -34.0:
 		velocity.y = -34.0
 	move_and_slide()

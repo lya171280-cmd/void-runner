@@ -8,21 +8,21 @@ extends Node3D
 const LEVEL_DATA := [
 	{
 		"name": "الشاطئ الهادئ",
-		"islands": [[0, 0, 9.0], [13, 3, 7.0], [24, -4, 6.0], [33, 6, 6.5], [44, -2, 8.0]],
+		"islands": [[0, 0, 5.0], [13, 3, 4.0], [24, -4, 4.0], [33, 6, 4.0], [44, -2, 5.0]],
 		"shells": 7,
 		"goal": 4,
 		"palette": 0,
 	},
 	{
 		"name": "الأرخبيل الغائم",
-		"islands": [[0, 0, 8.0], [11, 8, 6.0], [20, 1, 5.0], [28, 10, 5.5], [36, 2, 6.0], [46, 9, 7.5]],
+		"islands": [[0, 0, 5.0], [11, 8, 4.2], [20, 1, 3.8], [28, 10, 3.8], [36, 2, 3.8], [46, 9, 4.5]],
 		"shells": 9,
 		"goal": 5,
 		"palette": 1,
 	},
 	{
 		"name": "جزيرة البركان",
-		"islands": [[0, 0, 7.0], [10, -7, 5.0], [19, -14, 4.5], [29, -8, 4.5], [39, -15, 5.0], [49, -6, 4.5], [60, -12, 8.0]],
+		"islands": [[0, 0, 4.5], [10, -7, 3.6], [19, -14, 3.4], [29, -8, 3.4], [39, -15, 3.4], [49, -6, 3.6], [60, -12, 5.0]],
 		"shells": 11,
 		"goal": 6,
 		"palette": 2,
@@ -39,13 +39,14 @@ var elapsed := 0.0
 var falls := 0
 var level_root: Node3D
 var islands: Array = []
+var palm_spots: Array = []
 var shells: Array = []
 var goal: Node3D
 var player: CharacterBody3D
 var cam: Camera3D
 var cam_yaw := 0.5
-var cam_pitch := 0.42
-var cam_dist := 11.5
+var cam_pitch := 0.46
+var cam_dist := 10.5
 var env_node: WorldEnvironment
 
 var hud: CanvasLayer
@@ -73,6 +74,7 @@ func _ready() -> void:
 	_setup_audio()
 	_build_env()
 	_build_sky_props()
+	_build_clouds()
 	_build_player()
 	_build_camera()
 	_build_hud()
@@ -181,6 +183,39 @@ func _build_sky_props() -> void:
 		add_child(n)
 
 
+## Soft low-poly clouds so the sky band never reads as empty colour.
+func _build_clouds() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1, 1, 1, 0.92)
+	mat.roughness = 1.0
+	mat.emission_enabled = true
+	mat.emission = Color(0.85, 0.93, 1.0)
+	mat.emission_energy_multiplier = 0.25
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for i in 26:
+		var cluster := Node3D.new()
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(55.0, 150.0)
+		cluster.position = Vector3(cos(a) * r, rng.randf_range(10.0, 26.0), sin(a) * r)
+		add_child(cluster)
+		for k in rng.randi_range(3, 6):
+			var sph := SphereMesh.new()
+			sph.radius = rng.randf_range(4.0, 9.0)
+			sph.height = sph.radius * 1.25
+			sph.radial_segments = 10
+			sph.rings = 5
+			var puff := MeshInstance3D.new()
+			puff.mesh = sph
+			puff.material_override = mat
+			puff.position = Vector3(rng.randf_range(-11.0, 11.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-7.0, 7.0))
+			puff.scale = Vector3(1.0, rng.randf_range(0.45, 0.7), 1.0)
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cluster.add_child(puff)
+
+
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.set_script(load("res://scripts/player_crab.gd"))
@@ -203,6 +238,7 @@ func _load_level(idx: int) -> void:
 	if level_root and is_instance_valid(level_root):
 		level_root.queue_free()
 	islands.clear()
+	palm_spots.clear()
 	shells.clear()
 	goal = null
 	level_root = Node3D.new()
@@ -271,55 +307,115 @@ func _make_island(center: Vector3, radius: float, rng: RandomNumberGenerator) ->
 	if tile_ps == null:
 		push_error("island sand tile missing")
 		return
-	var tile := tile_ps.instantiate() as Node3D
-	_tint(tile, Color(1.0, 0.96, 0.86))
-	# the sand tile is 2x2 units: size it so its diagonal stays inside the
-	# collision cylinder, leaving the beach ring visible around the rim
-	var s := radius * 0.8
-	tile.scale = Vector3(s, 1.0, s)
-	holder.add_child(tile)
+	# Sand body: a clean low-poly cylinder reads far better in motion than a
+	# stack of puzzle plates, and the kits tiles are kept for detail on top.
+	var sand := MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = radius
+	dome.height = radius * 1.05
+	dome.radial_segments = 18
+	dome.rings = 6
+	var sand_mat := StandardMaterial3D.new()
+	sand_mat.albedo_color = Color(0.97, 0.83, 0.6)
+	sand_mat.roughness = 0.95
+	dome.material = sand_mat
+	sand.mesh = dome
+	sand.position.y = -radius * 0.52 + 0.03
+	holder.add_child(sand)
 
-	var ring_count := int(clampf(radius * 1.7, 9.0, 22.0))
-	for k in ring_count:
-		var a := TAU * float(k) / float(ring_count) + rng.randf_range(-0.1, 0.1)
-		var shore := (load("res://assets/models/tiles/SM_Island_Tile_ShoreEdge.glb") as PackedScene).instantiate() as Node3D
-		var ss := clampf(radius * 0.19, 0.5, 1.1)
-		shore.scale = Vector3(ss, 0.9, ss)
-		shore.position = Vector3(cos(a) * radius * 0.92, -0.12, sin(a) * radius * 0.92)
-		shore.rotation.y = -a
-		_tint(shore, Color(1.0, 0.9, 0.72))
-		holder.add_child(shore)
+	var base := MeshInstance3D.new()
+	var cyl_mesh := CylinderMesh.new()
+	cyl_mesh.top_radius = radius * 0.99
+	cyl_mesh.bottom_radius = radius * 0.72
+	cyl_mesh.height = 3.4
+	cyl_mesh.radial_segments = 16
+	cyl_mesh.rings = 1
+	var base_mat := StandardMaterial3D.new()
+	base_mat.albedo_color = Color(0.88, 0.74, 0.55)
+	base_mat.roughness = 1.0
+	cyl_mesh.material = base_mat
+	base.mesh = cyl_mesh
+	base.position.y = -1.9
+	holder.add_child(base)
 
-	for k in 5:
+	# wet sand lip just under the waterline
+	var lip := MeshInstance3D.new()
+	var lip_mesh := CylinderMesh.new()
+	lip_mesh.top_radius = radius * 1.06
+	lip_mesh.bottom_radius = radius * 0.9
+	lip_mesh.height = 0.9
+	lip_mesh.radial_segments = 14
+	var lip_mat := StandardMaterial3D.new()
+	lip_mat.albedo_color = Color(0.93, 0.79, 0.6)
+	lip_mat.roughness = 1.0
+	lip_mesh.material = lip_mat
+	lip.mesh = lip_mesh
+	lip.position.y = -1.9
+	holder.add_child(lip)
+
+	# wet-sand collar where the beach meets the sea
+	var collar := MeshInstance3D.new()
+	var collar_mesh := CylinderMesh.new()
+	collar_mesh.top_radius = radius * 1.02
+	collar_mesh.bottom_radius = radius * 0.95
+	collar_mesh.height = 0.7
+	collar_mesh.radial_segments = 18
+	var collar_mat := StandardMaterial3D.new()
+	collar_mat.albedo_color = Color(0.84, 0.72, 0.55)
+	collar_mat.roughness = 1.0
+	collar_mesh.material = collar_mat
+	collar.mesh = collar_mesh
+	collar.position.y = -0.62
+	holder.add_child(collar)
+
+	# a few of the kit's sand plates drifting on the slope for texture
+	var tile_plate := load("res://assets/models/tiles/SM_Island_Tile_Sand.glb") as PackedScene
+	if tile_plate:
+		for k in int(clampf(radius * 0.7, 2.0, 5.0)):
+			var a := rng.randf() * TAU
+			var plate := tile_plate.instantiate() as Node3D
+			_tint(plate, Color(1.0, 0.9, 0.7))
+			plate.scale = Vector3(0.45, 0.3, 0.45)
+			plate.position = Vector3(cos(a) * radius * 0.86, -0.5, sin(a) * radius * 0.86)
+			plate.rotation.y = rng.randf() * TAU
+			holder.add_child(plate)
+
+	for k in 3:
 		var rock := (load("res://assets/models/props/SM_Island_Rock_Medium.glb") as PackedScene).instantiate() as Node3D
 		var a2 := rng.randf() * TAU
-		rock.position = Vector3(cos(a2) * radius * 0.5, -0.7 - rng.randf() * 1.1, sin(a2) * radius * 0.5)
-		rock.scale = Vector3.ONE * rng.randf_range(1.6, 3.0)
-		rock.rotation = Vector3(rng.randf() * 0.4, rng.randf() * TAU, rng.randf() * 0.4)
+		rock.position = Vector3(cos(a2) * radius * 0.72, -0.95, sin(a2) * radius * 0.72)
+		rock.scale = Vector3.ONE * rng.randf_range(0.5, 0.85)
+		rock.rotation = Vector3(rng.randf() * 0.3, rng.randf() * TAU, rng.randf() * 0.3)
+		_tint(rock, Color(0.86, 0.8, 0.72))
 		holder.add_child(rock)
 
-	var palms := int(radius / 2.4)
+	# one or two palms on the rim only, so the playable middle stays readable
+	var palms := 1 if radius < 4.2 else 2
+	palm_spots.clear()
 	for k in palms:
 		var palm_name := "SM_Island_PalmTree_Tall" if k % 2 == 0 else "SM_Island_PalmTree_Short"
 		var palm := (load("res://assets/models/props/%s.glb" % palm_name) as PackedScene).instantiate() as Node3D
-		var a3 := rng.randf() * TAU
-		var r3 := radius * rng.randf_range(0.45, 0.75)
-		palm.position = Vector3(cos(a3) * r3, 0, sin(a3) * r3)
+		var a3 := TAU * float(k) / float(palms) + rng.randf_range(-0.5, 0.5)
+		var r3 := radius * rng.randf_range(0.68, 0.8)
+		var pp := Vector3(cos(a3) * r3, 0, sin(a3) * r3)
+		palm.position = pp
 		palm.rotation.y = rng.randf() * TAU
-		palm.scale = Vector3.ONE * rng.randf_range(0.75, 1.1)
+		palm.scale = Vector3.ONE * (clampf(radius / 6.5, 0.42, 0.95) * rng.randf_range(0.9, 1.05))
 		holder.add_child(palm)
-	for k in int(radius * 0.8):
+		palm_spots.append(center + pp)
+	for k in int(radius * 0.5):
 		var bush := (load("res://assets/models/props/SM_Island_Bush_A.glb") as PackedScene).instantiate() as Node3D
-		var a4 := rng.randf() * TAU
-		var r4 := radius * rng.randf_range(0.3, 0.85)
-		bush.position = Vector3(cos(a4) * r4, 0, sin(a4) * r4)
+		var a4 := TAU * float(k) / maxf(1.0, radius * 0.5) + rng.randf_range(-0.35, 0.35)
+		var r4 := radius * rng.randf_range(0.5, 0.78)
+		bush.position = Vector3(cos(a4) * r4, -0.05, sin(a4) * r4)
 		bush.rotation.y = rng.randf() * TAU
-		bush.scale = Vector3.ONE * rng.randf_range(0.8, 1.4)
+		bush.scale = Vector3.ONE * (clampf(radius / 6.0, 0.5, 1.2) * rng.randf_range(0.9, 1.3))
 		holder.add_child(bush)
 	if rng.randf() > 0.4:
 		var crate := (load("res://assets/models/props/SM_Island_Crate.glb") as PackedScene).instantiate() as Node3D
 		crate.position = Vector3(radius * 0.42, 0, radius * 0.3)
 		crate.rotation.y = rng.randf() * TAU
+		crate.scale = Vector3.ONE * clampf(radius / 6.0, 0.5, 0.9)
 		holder.add_child(crate)
 	if rng.randf() > 0.6:
 		var camp := (load("res://assets/models/props/SM_Island_Campfire.glb") as PackedScene).instantiate() as Node3D
@@ -492,8 +588,17 @@ func puff(pos: Vector3) -> void:
 
 func fell() -> void:
 	falls += 1
-	var first: Dictionary = islands[0]
-	player.call("respawn", first["top"] + Vector3(0, 1.4, 0))
+	# put the crab back on the nearest island edge, not the very first island,
+	# so a missed hop costs time instead of the whole run
+	var back: Vector3 = islands[0]["top"]
+	var best := 1e9
+	for isl in islands:
+		var t: Vector3 = isl["top"]
+		var d: float = Vector2(player.global_position.x - t.x, player.global_position.z - t.z).length()
+		if d < best:
+			best = d
+			back = t
+	player.call("respawn", back + Vector3(0, 1.6, 0))
 	elapsed = maxf(0.0, elapsed - 3.0)
 	big_text("سقطت! -٣ ثواني")
 
@@ -618,7 +723,11 @@ func start_game() -> void:
 func _update_camera(delta: float) -> void:
 	var target: Vector3 = player.global_position + Vector3(0, 1.6, 0)
 	var offset := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
-	cam.global_position = cam.global_position.lerp(target + offset, clampf(delta * 6.5, 0.0, 1.0))
+	var want: Vector3 = target + offset
+	# never let the lens dip under the waves
+	want.y = maxf(want.y, 1.5)
+	cam.global_position = cam.global_position.lerp(want, clampf(delta * 6.5, 0.0, 1.0))
+	cam.global_position.y = maxf(cam.global_position.y, 1.2)
 	cam.look_at(target, Vector3.UP)
 	player.set("cam_yaw", cam_yaw + PI)
 
@@ -761,11 +870,13 @@ func _build_hud() -> void:
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	guide.visible = false
+	guide.z_index = 100
 	hud_root.add_child(guide)
 	guide_hint = _label("", 13, Color(1, 1, 1, 0.85))
 	guide_hint.size = Vector2(120, 20)
 	guide_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide_hint.visible = false
+	guide_hint.z_index = 100
 	hud_root.add_child(guide_hint)
 
 	# virtual joystick (addon) bottom-left
@@ -773,7 +884,7 @@ func _build_hud() -> void:
 	stick.set("use_input_actions", false)
 	stick.set("joystick_mode", 0)
 	stick.set("visibility_mode", 0)
-	stick.set("clampzone_size", 78.0)
+	stick.set("clampzone_size", 70.0)
 	stick.set("deadzone_size", 6.0)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	stick.position = Vector2(10, -272)
@@ -862,7 +973,7 @@ func _update_guide() -> void:
 	if dir.length() < 0.001:
 		dir = Vector2(0, 1)
 	var on_screen: bool = not behind and absf(sp.x - half.x) < half.x * 0.82 and absf(sp.y - half.y) < half.y * 0.82
-	var radius: float = minf(half.x, half.y) * 0.62
+	var radius: float = minf(half.x, half.y) * 0.46
 	var pos: Vector2 = sp if on_screen else c + dir.normalized() * radius
 	guide.visible = true
 	guide_hint.visible = true
@@ -951,6 +1062,12 @@ func show_menu() -> void:
 	b.pressed.connect(start_game)
 	box.add_child(b)
 	_shrink(box)
+	# asset credit line (Fab packs are personal use, so keep the notice visible)
+	var credit := _label("أصول Fab — استخدام شخصي  •  Godot 4.8", 13, Color(1, 1, 1, 0.55))
+	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credit.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	credit.position = Vector2(0, -30)
+	overlay.add_child(credit)
 
 
 func show_pause() -> void:
