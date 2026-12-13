@@ -37,7 +37,10 @@ var dash_btn: TouchActionButton
 var pause_btn: Button
 var fps_label: Label
 
-var _toast_tw: Tween = null
+var _toast_tw: Tween
+var hint_panel: PanelContainer
+var hint_label: Label
+var _hint_tw: Tween = null
 var _scale_factor := 1.0
 
 
@@ -390,6 +393,47 @@ func show_toast(text: String, color := UITheme.C_SUN) -> void:
 	_toast_tw.tween_property(toast, "scale", Vector2.ONE, 0.16)
 	_toast_tw.tween_interval(0.9)
 	_toast_tw.tween_property(toast, "modulate:a", 0.0, 0.4)
+
+
+## Multi-line story/level hint (Dialogue Manager text). Sits under the toast so
+## both can be seen at once, fades out on its own.
+func show_hint(text: String, hold := 4.2) -> void:
+	if hint_panel == null:
+		_build_hint_panel()
+	hint_label.text = text
+	hint_panel.visible = true
+	hint_panel.modulate.a = 0.0
+	if _hint_tw and _hint_tw.is_valid():
+		_hint_tw.kill()
+	_hint_tw = create_tween()
+	_hint_tw.tween_property(hint_panel, "modulate:a", 1.0, 0.25)
+	_hint_tw.tween_interval(hold)
+	_hint_tw.tween_property(hint_panel, "modulate:a", 0.0, 0.5)
+
+
+func _build_hint_panel() -> void:
+	hint_panel = PanelContainer.new()
+	hint_panel.name = "HintPanel"
+	hint_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.offset_left = -420
+	hint_panel.offset_right = 420
+	hint_panel.offset_top = -250
+	hint_panel.offset_bottom = -190
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.13, 0.2, 0.82)
+	sb.border_color = UITheme.C_SUN
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(18)
+	sb.set_content_margin_all(14)
+	hint_panel.add_theme_stylebox_override("panel", sb)
+	root.add_child(hint_panel)
+	hint_label = UITheme.label("", 34, Color(1, 1, 1), 4)
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint_panel.add_child(hint_label)
 
 
 func clear_toast() -> void:

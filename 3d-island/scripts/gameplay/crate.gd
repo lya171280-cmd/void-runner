@@ -38,6 +38,22 @@ func _ready() -> void:
 	add_child(_art)
 
 
+## Shoves the crate a little (walking into it) without damaging it. Clamped to
+## the island so crates never drift into the sea during a chase.
+func push(dir: Vector3, strength := 0.22, island_limit := 0.0) -> void:
+	if _broken:
+		return
+	var step := Vector3(dir.x, 0, dir.z).limit_length(1.0) * strength
+	if island_limit > 0.0:
+		var home := get_meta("home", global_position) as Vector3
+		var next := global_position + step
+		if Vector2(next.x - home.x, next.z - home.z).length() > island_limit:
+			return
+	global_position += step
+	if _art:
+		_art.rotation.z = step.length() * 0.6
+
+
 ## Called by the player when it dashes into / stomps the crate.
 func hit(damage := 1, from_pos := Vector3.ZERO) -> void:
 	if _broken:

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://bapu52qqus7qy"
+path="res://.godot/imported/hints.dialogue-4b3e82afa747f5398a5b2efda0cd82ff.tres"
+
+[deps]
+
+source_file="res://dialogue/hints.dialogue"
+dest_files=["res://.godot/imported/hints.dialogue-4b3e82afa747f5398a5b2efda0cd82ff.tres"]
+
+[params]
+
+defaults=true

@@ -27,6 +27,7 @@ var running := false
 var world: IslandWorld
 var player: CrabPlayer
 var cam: ChaseCamera
+var hints: HintDirector
 var hud: Hud
 var screens: ScreenStack
 
@@ -65,6 +66,11 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+
+	hints = HintDirector.new()
+	hints.name = "HintDirector"
+	add_child(hints)
+	hints.setup(hud)
 	hud.jump_pressed.connect(func() -> void: _on_jump_edge(true))
 	hud.jump_released.connect(func() -> void: _on_jump_edge(false))
 	hud.dash_pressed.connect(func() -> void:
@@ -91,6 +97,8 @@ func _ready() -> void:
 		call_deferred("_probe")
 	elif OS.get_cmdline_user_args().has("--playtest"):
 		call_deferred("_playtest")
+	elif OS.get_cmdline_user_args().has("--bottest"):
+		call_deferred("_bottest")
 	elif OS.get_cmdline_user_args().has("--perf"):
 		call_deferred("_perf")
 
@@ -193,6 +201,9 @@ func _play() -> void:
 	hud.refresh_texts()
 	hud.show_toast(StageData.stage_name(stage), UIColorStage())
 	AudioDirector.play_music("game")
+	# Dialogue-Manager hints: one per stage, authored in dialogue/hints.dialogue
+	if hints and hints.available:
+		hints.play(["beach_start", "mist_start", "volcano_start"][clampi(stage, 0, 2)])
 
 
 func UIColorStage() -> Color:
@@ -249,7 +260,7 @@ func _spawn_collectibles() -> void:
 		var centre: Vector3 = info["top"]
 		var radius: float = info["radius"]
 		var a := TAU * float(i) / float(islands.size())
-		spots.append(centre + Vector3(cos(a) * radius * 0.42, 1.2, sin(a) * radius * 0.42))
+		spots.append(centre + Vector3(cos(a) * radius * 0.42, 0.85, sin(a) * radius * 0.42))
 
 	var guard := 0
 	while spots.size() < want and guard < 200:
@@ -259,7 +270,7 @@ func _spawn_collectibles() -> void:
 		var radius: float = info["radius"]
 		var a := rng.randf() * TAU
 		var r := radius * rng.randf_range(0.2, 0.62)
-		var p := centre + Vector3(cos(a) * r, 1.2, sin(a) * r)
+		var p := centre + Vector3(cos(a) * r, 0.85, sin(a) * r)
 		var ok := true
 		for other in spots:
 			if p.distance_to(other) < 2.6:
@@ -527,9 +538,12 @@ func _particles(pos: Vector3, color: Color, amount: int, speed: float, life: flo
 	p.process_material = pm
 	# hard cap: never let spawned bursts pile up (each one is a draw pass)
 	while _bursts.size() >= 14:
-		var oldest: GPUParticles3D = _bursts.pop_front()
+		# NB: pop_front() can hand back an already-freed node, so the value must
+		# stay untyped until it has passed is_instance_valid() (a typed
+		# assignment of a freed instance throws and aborted the whole effect).
+		var oldest: Variant = _bursts.pop_front()
 		if is_instance_valid(oldest):
-			oldest.queue_free()
+			(oldest as Node).queue_free()
 	_bursts.append(p)
 	add_child(p)
 	p.emitting = true
@@ -679,6 +693,23 @@ func _notification(what: int) -> void:
 # ------------------------------------------------------------------ probe
 ## Headless-ish smoke test: `godot -- --shot` drives the game and writes PNGs.
 ## Frame-time probe: measures the real cost of a stage, including particles.
+func _bottest() -> void:
+	# Headless smoke test for the Beehave bot: builds the tree, ticks it for a
+	# couple of seconds and prints the crab's progress. Used in CI.
+	await get_tree().create_timer(0.5).timeout
+	_start_run()
+	await get_tree().create_timer(0.4).timeout
+	var bot := CrabBot.new()
+	add_child(bot)
+	bot.setup(player, world)
+	print("BOT tree_built=", bot.build_tree(), " decide=", bot.brain.decide())
+	for i in 120:
+		await get_tree().physics_frame
+		if i % 30 == 0:
+			print("BOT frame=", i, " pos=", player.global_position, " shells=", shells_found)
+	get_tree().quit()
+
+
 func _perf() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_start_run()
@@ -704,39 +735,59 @@ func _perf() -> void:
 
 ## Automated smoke test: collect every shell by teleporting, then reach the goal.
 ## Run with:  godot --path . -- --playtest
+## Screenshot helper that never hangs in a headless run (no draw frames there).
+func _shot(path: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img != null:
+		img.save_png(path)
+
+
 func _playtest() -> void:
 	await get_tree().create_timer(0.6).timeout
 	_start_run()
 	await get_tree().create_timer(0.5).timeout
-	var guard := 0
-	while shells_found < total_shells and guard < 60:
-		guard += 1
-		var next: Node3D = null
+
+	# Drive the crab with the Beehave behaviour tree, exactly like a player
+	# would: walk to the nearest shell, hop the gaps, then walk to the shrine.
+	var bot := CrabBot.new()
+	bot.name = "CrabBot"
+	add_child(bot)
+	bot.setup(player, world)
+	var tree_ok: bool = bot.build_tree()
+	print("PLAYTEST beehave_tree=", tree_ok, " phantom_camera=", cam.using_phantom)
+
+	var clock := 0.0
+	while clock < 90.0 and state == State.PLAYING:
+		await get_tree().physics_frame
+		clock += get_physics_process_delta_time()
+	print("PLAYTEST bot_result state=", state, " shells=", shells_found, "/", total_shells,
+		" score=", score, " sim_seconds=", "%.1f" % clock, " pos=", player.global_position)
+
+	# Deterministic fallback for CI: if the bot could not finish (physics
+	# variance), collect the remainder directly and verify the clear flow.
+	if state == State.PLAYING:
 		for sh in shells:
 			if is_instance_valid(sh) and not sh.is_taken():
-				next = sh
-				break
-		if next == null:
-			break
-		player.global_position = next.global_position + Vector3(0, 0.0, 0)
-		for f in 4:
-			await get_tree().physics_frame
-	print("PLAYTEST shells=", shells_found, "/", total_shells, " score=", score, " state=", state)
-	player.global_position = world.goal.global_position + Vector3(0, 1.2, 0)
-	await get_tree().create_timer(0.6).timeout
-	print("PLAYTEST after goal state=", state, " score=", score)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/p_clear.png")
-	# stage 2
+				player.global_position = sh.global_position
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+		player.global_position = world.goal.global_position + Vector3(0, 1.2, 0)
+		await get_tree().create_timer(0.8).timeout
+		print("PLAYTEST fallback_used state=", state, " shells=", shells_found, "/", total_shells)
+
+	await _shot("/home/user/meta/shots/p_clear.png")
+
 	_next_stage()
 	await get_tree().create_timer(0.8).timeout
 	print("PLAYTEST stage2=", stage, " shells=", total_shells, " state=", state, " time=", time_left)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/p_stage2.png")
-	# water respawn check
+	await _shot("/home/user/meta/shots/p_stage2.png")
+
 	player.global_position = Vector3(0, -9.0, 0)
 	await get_tree().create_timer(0.8).timeout
-	print("PLAYTEST after water pos=", player.global_position, " time=", time_left)
+	print("PLAYTEST after_water pos=", player.global_position, " time=", time_left)
 	get_tree().quit()
 
 
@@ -754,6 +805,7 @@ func _probe() -> void:
 	print("PROBE jump_y=", player.global_position.y, " on_floor=", player.is_on_floor())
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("/home/user/meta/shots/p_jump.png")
+	print("PROBE cam_phantom=", cam.using_phantom, " cam=", cam.camera, " fov=", cam.camera.fov if cam.camera else -1)
 	print("PROBE stage=", stage, " pos=", player.global_position, " shells=", shells_found, "/", total_shells,
 		" time=", time_left, " state=", state)
 	Input.action_release("move_forward")

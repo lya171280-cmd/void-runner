@@ -180,6 +180,19 @@ func respawn(pos: Vector3) -> void:
 
 
 ## Called by the UI when the jump control is tapped (edge, not level).
+## Bot/physics-test driving: a world-space direction the game overrides the
+## human input with (used by the Beehave behaviour tree and by --playtest).
+func bot_input(dir: Vector2) -> void:
+	_bot_dir = Vector3(dir.x, 0.0, dir.y).limit_length(1.0)
+	# hold for ~2 physics frames; set on every tick so movement stays smooth
+	_bot_frames = 2
+
+
+## Bot/physics-test driving: request a dash on the next physics frame.
+func bot_dash() -> void:
+	dash_buffer_pending = true
+
+
 func queue_jump() -> void:
 	jump_buffer = JUMP_BUFFER
 
@@ -190,6 +203,9 @@ func queue_dash() -> void:
 
 
 var dash_buffer_pending := false
+var _bot_dir := Vector3.ZERO
+var _bot_frames := 0
+var _bot_last := Vector3.ZERO
 
 
 func is_dashing() -> bool:
@@ -217,6 +233,17 @@ func _physics_process(delta: float) -> void:
 
 	# ---- camera-relative, flattened wish direction
 	var wish := _camera_relative(input)
+	if _bot_frames > 0:
+		_bot_frames -= 1
+		wish = _bot_dir
+		# keep the last command alive for one extra frame so a 60 Hz tree tick
+		# and the physics step never leave a gap (which stopped the bot dead)
+		_bot_last = _bot_dir
+	elif _bot_last.length() > 0.01:
+		wish = _bot_last
+		_bot_last = Vector3.ZERO
+		if wish.length() > 1.0:
+			wish = wish.normalized()
 
 	dash_cd = maxf(0.0, dash_cd - delta)
 	jump_buffer = maxf(0.0, jump_buffer - delta)

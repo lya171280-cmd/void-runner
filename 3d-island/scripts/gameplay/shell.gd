@@ -27,7 +27,7 @@ func _ready() -> void:
 func _build() -> void:
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 1.15
+	sphere.radius = 1.9
 	shape.shape = sphere
 	add_child(shape)
 
