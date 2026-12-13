@@ -1,0 +1,56 @@
+keys,ar,en
+MENU_TITLE,قافز الجزر,ISLAND HOPPER
+MENU_SUBTITLE,اقفز بين الجزر واجمع كل الأصداف,Jump between islands and collect every shell
+MENU_PLAY,ابدأ اللعب,Play
+MENU_SETTINGS,الإعدادات,Settings
+MENU_QUIT,خروج,Quit
+MENU_BEST,أفضل نتيجة,Best score
+MENU_STAGE_UNLOCKED,أفضل مرحلة,Best stage
+HUD_SCORE,النقاط,Score
+HUD_SHELLS,أصداف,Shells
+HUD_STAGE,المرحلة,Stage
+HUD_TIME,الوقت,Time
+HUD_PAUSE,إيقاف,Pause
+HUD_BEST,الأفضل,Best
+BTN_JUMP,قفز,Jump
+BTN_DASH,اندفاع,Dash
+PAUSE_TITLE,إيقاف مؤقت,Paused
+PAUSE_RESUME,متابعة,Resume
+PAUSE_RESTART,إعادة المرحلة,Restart stage
+PAUSE_SETTINGS,الإعدادات,Settings
+PAUSE_MENU,القائمة الرئيسية,Main menu
+CLEAR_TITLE,أكملت المرحلة!,Stage clear!
+CLEAR_NEXT,المرحلة التالية,Next stage
+CLEAR_RETRY,إعادة,Retry
+GAMEOVER_TITLE,انتهى الوقت!,Time is up!
+GAMEOVER_FALL,سقطت في الماء,Fell in the water
+GAMEOVER_RETRY,حاول مرة أخرى,Try again
+GAMEOVER_MENU,القائمة,Menu
+FINISH_TITLE,أكملت كل المراحل!,All stages cleared!
+FINISH_SCORE,النتيجة النهائية,Final score
+SET_TITLE,الإعدادات,Settings
+SET_AUDIO,الصوت,Audio
+SET_MASTER,الصوت العام,Master
+SET_MUSIC,الموسيقى,Music
+SET_SFX,المؤثرات,Sound FX
+SET_CONTROLS,التحكم,Controls
+SET_HAPTICS,الاهتزاز,Vibration
+SET_INVERT,عكس الكاميرا,Invert camera
+SET_SIZE,حجم أزرار التحكم,Control size
+SET_VIDEO,الرسم,Graphics
+SET_QUALITY,جودة الرسم,Quality
+SET_LANG,اللغة,Language
+SET_BACK,رجوع,Back
+SET_RESET,مسح التقدّم,Reset progress
+QUALITY_LOW,منخفضة,Low
+QUALITY_MEDIUM,متوسطة,Medium
+QUALITY_HIGH,عالية,High
+MSG_SHELL,صدفة,Shell
+MSG_GOAL_LOCKED,اجمع كل الأصداف أولاً,Collect every shell first
+MSG_GOAL_UNLOCKED,الأصداف مكتملة! اذهب إلى الهدف,All shells found! Head for the goal
+MSG_FELL,سقطت! -٣ ثواني,Fell! -3s
+MSG_WATER,بلل! -٣ ثواني,Splash! -3s
+MSG_DASH_READY,الاندفاع جاهز,Dash ready
+MSG_RECORD,رقم قياسي جديد!,New record!
+MSG_STAGE_TIME,الوقت المتبقي,Time left
+UPGRADE_DASH,اندفاع جاهز,Dash ready
