@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "3d-tanks/**"
-      - "3d-city/**"
+      - "3d-island/**"
       - ".github/workflows/build-3d.yml"
     tags: ["v3d-*"]
   workflow_dispatch:
@@ -25,12 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - dir: 3d-city
-            title: City Rush 3D
-            apk: CityRush3D.apk
-          - dir: 3d-tanks
-            title: Steel Arena 3D
-            apk: SteelArena3D.apk
+          - dir: 3d-island
+            title: Island Hopper 3D
+            apk: IslandHopper3D.apk
 
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +40,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0 platforms;android-36 build-tools;36.1.0"
 
       - name: Download Godot Engine + export templates
         run: |

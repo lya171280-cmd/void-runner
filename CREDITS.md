@@ -1,4 +1,16 @@
-# Addons (3d-city/addons)
+# Addons (3d-island/addons)
+- **Virtual Joystick** — Marco Fazio (MarcoFazioRandom), MIT. Touch steering (class renamed to avoid a Godot 4.8 clash).
+
+# Island Hopper 3D (3d-island)
+- **Toon Tropical Lite** — Fab (fab.com), free licence, personal use, not redistributable.
+  Island tiles (`SM_Island_Tile_Sand`, `SM_Island_Tile_ShoreEdge`), palms (`SM_Island_PalmTree_Tall/Short`),
+  props (`SM_Island_Rock_Medium`, `SM_Island_Barrel`, `SM_Island_Chest_Open`, bushes, crates),
+  character `SK_Island_Crab` (Idle / Walk / Snap animations).
+- **CosmoKit planets** — `EA05_Planets_*` used as pastel sky props.
+- Audio: `jump`, `pickup`, `whoosh`, `music_menu`, `music_game`, `music_gameover`
+  (Kenney CC0 / free packs, previously used by Drift Valley 3D).
+
+# Addons (legacy 3d-city — removed)
 - **Phantom Camera 0.12.1.1** — Marcus Skov (ramokz), MIT. Camera presets, damping,
   lookahead and tweening between the menu / chase / drift / boost cameras.
 - **Virtual Joystick** — Marco Fazio (MarcoFazioRandom), MIT. Analog touch steering
